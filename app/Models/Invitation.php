@@ -2,16 +2,16 @@
 
 namespace App\Models;
 
+use App\Support\Uploads;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
-use App\Support\Uploads;
 
 class Invitation extends Model
 {
     protected $fillable = [
-        'event_id', 'guest_id', 'qr_code_data', 'qr_code_path', 'card_image_path',
+        'event_id', 'guest_id', 'qr_code_data', 'qr_code_path', 'card_image_path', 'card_original_path', 'card_stamped_type',
         'send_status', 'sent_at', 'rsvp_status', 'rsvp_responded_at',
         'attendance_status', 'checked_in_at', 'whatsapp_message_id',
     ];

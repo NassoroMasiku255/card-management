@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\CardStamper;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -29,6 +30,12 @@ class Guest extends Model
         static::creating(function ($guest) {
             if (empty($guest->unique_id)) {
                 $guest->unique_id = self::generateUniqueId($guest->event_id);
+            }
+        });
+
+        static::updated(function (Guest $guest) {
+            if ($guest->wasChanged('paid_amount') && $guest->invitation?->card_original_path) {
+                app(CardStamper::class)->restampIfTypeChanged($guest->invitation);
             }
         });
     }

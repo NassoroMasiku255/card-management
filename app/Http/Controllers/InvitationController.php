@@ -8,12 +8,13 @@ use App\Models\Guest;
 use App\Models\Invitation;
 use App\Models\WhatsAppMessage;
 use App\Models\WhatsAppTemplate;
+use App\Services\CardStamper;
 use App\Services\SwalaSmsService;
 use App\Services\WhatsAppService;
+use App\Support\Uploads;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use App\Support\Uploads;
 
 class InvitationController extends Controller
 {
@@ -507,10 +508,19 @@ class InvitationController extends Controller
         }
 
         $path = Uploads::store($request->file('card_image'), "invitation-cards/{$event->id}");
+        $oldPaths = array_unique(array_filter([$invitation->card_image_path, $invitation->card_original_path]));
 
-        Uploads::delete($invitation->card_image_path);
+        $invitation->update([
+            'card_image_path' => $path,
+            'card_original_path' => $path,
+            'card_stamped_type' => null,
+        ]);
 
-        $invitation->update(['card_image_path' => $path]);
+        app(CardStamper::class)->stamp($invitation);
+
+        foreach ($oldPaths as $oldPath) {
+            Uploads::delete($oldPath);
+        }
     }
 
     /**
