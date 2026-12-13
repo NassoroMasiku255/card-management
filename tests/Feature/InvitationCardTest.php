@@ -68,6 +68,60 @@ class InvitationCardTest extends TestCase
         });
     }
 
+    public function test_uploads_go_to_s3_when_uploads_disk_is_s3(): void
+    {
+        config(['filesystems.uploads' => 's3']);
+        Storage::fake('s3');
+        Http::fake([
+            'graph.facebook.com/*' => Http::response(['messaging_product' => 'whatsapp', 'messages' => [['id' => 'wamid.s3-card']]]),
+        ]);
+
+        [$user, $event, , $invitation] = $this->makeInvitation();
+        $invitation->update(['card_image_path' => 'invitation-cards/'.$event->id.'/old.jpg']);
+        Storage::disk('s3')->put('invitation-cards/'.$event->id.'/old.jpg', 'old');
+
+        $this->actingAs($user)->post(
+            route('events.invitations.send', [$event, $invitation]),
+            ['card_image' => UploadedFile::fake()->image('guest-card.jpg', 800, 1200)],
+            ['Accept' => 'application/json']
+        )->assertOk()->assertJsonPath('success', true);
+
+        $invitation->refresh();
+        $url = Storage::disk('s3')->url($invitation->card_image_path);
+
+        Storage::disk('s3')->assertExists($invitation->card_image_path);
+        Storage::disk('s3')->assertMissing('invitation-cards/'.$event->id.'/old.jpg');
+        Storage::disk('public')->assertMissing($invitation->card_image_path);
+        $this->assertSame($url, $invitation->card_image_url);
+        Http::assertSent(fn ($request) => $request->data()['template']['components'][0]['parameters'][0]['image']['link'] === $url);
+
+        $event->update(['cover_image' => 'events/covers/cover.jpg']);
+        $this->assertSame(Storage::disk('s3')->url('events/covers/cover.jpg'), $event->cover_image_url);
+    }
+
+    public function test_copy_command_moves_existing_uploads_to_the_new_disk(): void
+    {
+        Storage::fake('s3');
+        [, $event, , $invitation] = $this->makeInvitation();
+        $event->update(['cover_image' => 'events/covers/cover.jpg']);
+        $invitation->update(['card_image_path' => 'invitation-cards/'.$event->id.'/card.jpg']);
+        Storage::disk('public')->put('events/covers/cover.jpg', 'cover');
+        Storage::disk('public')->put('invitation-cards/'.$event->id.'/card.jpg', 'card');
+
+        $this->artisan('uploads:copy')->assertFailed();
+
+        config(['filesystems.uploads' => 's3']);
+        $this->artisan('uploads:copy')
+            ->expectsOutputToContain('Copied 2, already on [s3] 0, missing on [public] 0.')
+            ->assertSuccessful();
+        $this->artisan('uploads:copy')
+            ->expectsOutputToContain('Copied 0, already on [s3] 2')
+            ->assertSuccessful();
+
+        $this->assertSame('cover', Storage::disk('s3')->get('events/covers/cover.jpg'));
+        $this->assertSame('card', Storage::disk('s3')->get('invitation-cards/'.$event->id.'/card.jpg'));
+    }
+
     public function test_pending_endpoint_lists_every_pending_invitation_with_its_card_state(): void
     {
         [$user, $event, $guest, $invitation] = $this->makeInvitation('Zulu Guest');

@@ -7,7 +7,7 @@ use App\Models\Event;
 use App\Services\EventBudgetService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Storage;
+use App\Support\Uploads;
 
 class EventController extends Controller
 {
@@ -72,7 +72,7 @@ class EventController extends Controller
         $validated['payment_thank_you_enabled'] = false;
 
         if ($request->hasFile('cover_image')) {
-            $validated['cover_image'] = $request->file('cover_image')->store('events/covers', 'public');
+            $validated['cover_image'] = Uploads::store($request->file('cover_image'), 'events/covers');
         }
 
         $event = Event::create($validated);
@@ -192,10 +192,8 @@ class EventController extends Controller
         }
 
         if ($request->hasFile('cover_image')) {
-            if ($event->cover_image) {
-                Storage::disk('public')->delete($event->cover_image);
-            }
-            $validated['cover_image'] = $request->file('cover_image')->store('events/covers', 'public');
+            Uploads::delete($event->cover_image);
+            $validated['cover_image'] = Uploads::store($request->file('cover_image'), 'events/covers');
         }
 
         $event->update($validated);

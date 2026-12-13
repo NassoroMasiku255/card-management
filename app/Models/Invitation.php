@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use App\Support\Uploads;
 
 class Invitation extends Model
 {
@@ -56,7 +57,7 @@ class Invitation extends Model
 
     public function getCardImageUrlAttribute(): ?string
     {
-        return $this->card_image_path ? asset('storage/'.$this->card_image_path) : null;
+        return Uploads::url($this->card_image_path);
     }
 
     public function markAsSent(?string $messageId = null): void

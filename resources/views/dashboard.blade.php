@@ -130,7 +130,7 @@
     <div class="self-start xl:col-span-2">
         @if($upcoming)
         @php
-            $cover = $upcoming->cover_image ? asset('storage/'.$upcoming->cover_image) : null;
+            $cover = $upcoming->cover_image_url;
             $heroBg = $cover
                 ? "linear-gradient(115deg, rgba(18,18,20,.94) 10%, rgba(18,18,20,.62) 58%, rgba(18,18,20,.35)), url('{$cover}')"
                 : "linear-gradient(125deg, {$upcomingAccent} 0%, #881337 58%, #18181b 100%)";

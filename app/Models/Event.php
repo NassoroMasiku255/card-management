@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use App\Support\Uploads;
 
 class Event extends Model
 {
@@ -74,6 +75,11 @@ class Event extends Model
                 $event->users()->syncWithoutDetaching([$event->user_id]);
             }
         });
+    }
+
+    public function getCoverImageUrlAttribute(): ?string
+    {
+        return Uploads::url($this->cover_image);
     }
 
     public function user(): BelongsTo

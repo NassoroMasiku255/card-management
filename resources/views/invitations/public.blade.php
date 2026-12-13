@@ -2,7 +2,7 @@
     $accent = $event->card_accent_color ?: '#e11d48';
     $bg = $event->card_background_color ?: '#ffffff';
     $fg = $event->card_text_color ?: '#27272a';
-    $coverUrl = $event->cover_image ? asset('storage/'.$event->cover_image) : null;
+    $coverUrl = $event->cover_image_url;
     $isPast = $event->event_date->isBefore(now()->startOfDay());
     $countdownLabel = $isPast
         ? 'Thank you for celebrating with us'

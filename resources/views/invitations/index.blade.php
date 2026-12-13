@@ -555,7 +555,7 @@ const invitationPreviewData = {
     location: {!! json_encode($event->location) !!},
     hall: {!! json_encode($event->hall) !!},
     eventVenue: {!! json_encode(trim(implode(' ', array_filter([$event->hall, $event->location])))) !!},
-    coverImageUrl: {!! json_encode($event->cover_image ? asset('storage/'.$event->cover_image) : config('services.whatsapp.default_image_url')) !!},
+    coverImageUrl: {!! json_encode($event->cover_image_url ?: config('services.whatsapp.default_image_url')) !!},
     templateName: {!! json_encode($defaultInvitationTemplate?->name ?? config('services.whatsapp.template_name')) !!},
     pendingUrl: {!! json_encode(route('events.invitations.pending', $event)) !!},
     publicUrl: null,

@@ -104,7 +104,7 @@
         $accent = $event->card_accent_color ?: '#e11d48';
         $searchBlob = strtolower($event->name.' '.$event->location.' '.$event->hall);
         $isUpcoming = $event->event_date->isFuture();
-        $cover = $event->cover_image ? asset('storage/'.$event->cover_image) : null;
+        $cover = $event->cover_image_url;
         $delivery = $event->invitations_count > 0 ? (int) round(($event->invitations_sent_count / $event->invitations_count) * 100) : 0;
         $checkin = $event->guests_count > 0 ? (int) round(($event->checked_in_count / $event->guests_count) * 100) : 0;
         $pledged = (float) $event->total_pledged;

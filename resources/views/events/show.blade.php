@@ -5,7 +5,7 @@
 @section('content')
 @php
     $accent = $event->card_accent_color ?: '#e11d48';
-    $cover = $event->cover_image ? asset('storage/'.$event->cover_image) : null;
+    $cover = $event->cover_image_url;
 
     $totalInvitations = max($event->invitations->count(), 1);
     $checkinRate = $stats['total_guests'] > 0 ? (int) round(($stats['checked_in'] / $stats['total_guests']) * 100) : 0;

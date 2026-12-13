@@ -170,9 +170,7 @@ class WhatsAppService
 
         $imageUrl = (! $dbTemplate || strtoupper((string) $dbTemplate->header_type) === 'IMAGE')
             ? ($invitation->card_image_url
-                ?: ($event->cover_image
-                    ? asset('storage/'.$event->cover_image)
-                    : $this->defaultImageUrl))
+                ?: ($event->cover_image_url ?: $this->defaultImageUrl))
             : null;
 
         $values = $this->invitationParameterValues($invitation);

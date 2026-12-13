@@ -13,7 +13,7 @@ use App\Services\WhatsAppService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
+use App\Support\Uploads;
 
 class InvitationController extends Controller
 {
@@ -506,11 +506,9 @@ class InvitationController extends Controller
             return;
         }
 
-        $path = $request->file('card_image')->store("invitation-cards/{$event->id}", 'public');
+        $path = Uploads::store($request->file('card_image'), "invitation-cards/{$event->id}");
 
-        if ($invitation->card_image_path) {
-            Storage::disk('public')->delete($invitation->card_image_path);
-        }
+        Uploads::delete($invitation->card_image_path);
 
         $invitation->update(['card_image_path' => $path]);
     }
