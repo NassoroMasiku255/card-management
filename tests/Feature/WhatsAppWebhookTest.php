@@ -284,6 +284,53 @@ class WhatsAppWebhookTest extends TestCase
         $this->assertDatabaseMissing('whatsapp_messages', ['message_type' => 'details_link']);
     }
 
+    public function test_view_reply_uses_the_invitation_message_that_was_tapped(): void
+    {
+        Http::fake(['graph.facebook.com/*' => Http::response(['messages' => [['id' => 'wamid.details-context']]])]);
+        $tapped = $this->makeInvitation();
+        $tapped->event->update(['name' => 'Harusi ya Asha']);
+        $this->recordSentInvitation($tapped, 'wamid.template-asha');
+
+        $newer = $this->makeInvitation();
+        $newer->event->update(['name' => 'Harusi ya Baraka']);
+        $this->recordSentInvitation($newer, 'wamid.template-baraka');
+
+        $payload = $this->buttonReplyPayload('View', 'View', 'wamid.view-context');
+        $payload['entry'][0]['changes'][0]['value']['messages'][0]['context'] = ['id' => 'wamid.template-asha'];
+
+        $this->postSigned($payload)->assertOk();
+
+        Http::assertSent(fn ($request) => str_contains($request['text']['body'] ?? '', route('invitation.public', $tapped->qr_code_data))
+            && str_contains($request['text']['body'], 'Harusi ya Asha'));
+        $this->assertDatabaseHas('whatsapp_messages', ['message_type' => 'details_link', 'invitation_id' => $tapped->id]);
+    }
+
+    public function test_view_reply_without_context_uses_the_last_invitation_sent_to_the_number(): void
+    {
+        Http::fake(['graph.facebook.com/*' => Http::response(['messages' => [['id' => 'wamid.details-last']]])]);
+        $sent = $this->makeInvitation();
+        $this->recordSentInvitation($sent, 'wamid.template-sent');
+        $this->makeInvitation();
+
+        $this->postSigned($this->buttonReplyPayload('View', 'View', 'wamid.view-last'))->assertOk();
+
+        $this->assertDatabaseHas('whatsapp_messages', ['message_type' => 'details_link', 'invitation_id' => $sent->id]);
+    }
+
+    private function recordSentInvitation(Invitation $invitation, string $wamid): void
+    {
+        WhatsAppMessage::create([
+            'event_id' => $invitation->event_id,
+            'guest_id' => $invitation->guest_id,
+            'invitation_id' => $invitation->id,
+            'message_type' => 'invitation',
+            'to_phone' => '255712345678',
+            'template_name' => 'wedding_card_sw',
+            'whatsapp_message_id' => $wamid,
+            'status' => WhatsAppMessage::STATUS_ACCEPTED,
+        ]);
+    }
+
     private function buttonReplyPayload(string $payload, string $text, string $messageId): array
     {
         return [
@@ -310,7 +357,7 @@ class WhatsAppWebhookTest extends TestCase
     {
         $user = User::create([
             'name' => 'Host',
-            'email' => 'host@example.com',
+            'email' => 'host-'.uniqid().'@example.com',
             'password' => bcrypt('password123'),
         ]);
 

@@ -793,15 +793,9 @@ class WhatsAppService
             return;
         }
 
-        $invitation = null;
-
-        foreach ($replies as $reply) {
-            $invitation = $this->resolveInvitation($reply, $from);
-
-            if ($invitation) {
-                break;
-            }
-        }
+        $invitation = $this->invitationFromRepliedMessage($message, $from)
+            ?? $this->invitationFromPayload($replies, $from)
+            ?? $this->invitationFromPhone($from);
 
         if (! $invitation) {
             Log::channel('whatsapp')->info('WhatsApp reply could not be matched to an invitation', [
@@ -958,30 +952,74 @@ class WhatsAppService
      * (rsvp_yes_{id} / rsvp_no_{id}); otherwise fall back to the sender's
      * phone number, which is delivered in full international format.
      */
-    private function resolveInvitation(string $reply, ?string $from): ?Invitation
+    /**
+     * A button tap carries context.id, the wamid of the template message it
+     * belongs to, which points at exactly one guest invitation.
+     */
+    private function invitationFromRepliedMessage(array $message, ?string $from): ?Invitation
     {
-        $phone = preg_replace('/\D/', '', (string) $from);
+        $repliedTo = $message['context']['id'] ?? null;
 
-        if (preg_match('/^(?:rsvp_(?:yes|no)|view)_(\d+)$/i', $reply, $matches)) {
-            $invitation = Invitation::with('guest')->find((int) $matches[1]);
-            $guestPhone = preg_replace('/\D/', '', (string) $invitation?->guest?->phone_number);
+        if (! $repliedTo) {
+            return null;
+        }
 
-            // A typed "view_12" must not reveal another guest's invitation.
-            if ($invitation && ($phone === '' || substr($guestPhone, -9) === substr($phone, -9))) {
+        $sent = WhatsAppMessage::where('whatsapp_message_id', $repliedTo)
+            ->whereNotNull('invitation_id')
+            ->first();
+
+        return $this->invitationForSender($sent?->invitation_id, $from);
+    }
+
+    private function invitationFromPayload(array $replies, ?string $from): ?Invitation
+    {
+        foreach ($replies as $reply) {
+            if (preg_match('/^(?:rsvp_(?:yes|no)|view)_(\d+)$/i', $reply, $matches)
+                && $invitation = $this->invitationForSender((int) $matches[1], $from)) {
                 return $invitation;
             }
         }
+
+        return null;
+    }
+
+    /**
+     * Without a payload or context, use the invitation most recently sent to
+     * this number, since the same phone can be a guest at several events.
+     */
+    private function invitationFromPhone(?string $from): ?Invitation
+    {
+        $phone = substr(preg_replace('/\D/', '', (string) $from), -9);
 
         if ($phone === '') {
             return null;
         }
 
+        $sent = WhatsAppMessage::where('to_phone', 'like', '%'.$phone)
+            ->whereNotNull('invitation_id')
+            ->latest('id')
+            ->first();
+
+        if ($sent && $invitation = $this->invitationForSender($sent->invitation_id, $from)) {
+            return $invitation;
+        }
+
         return Invitation::whereHas('guest', function ($query) use ($phone) {
             $query->whereRaw(
                 "REPLACE(REPLACE(REPLACE(REPLACE(phone_number, ' ', ''), '-', ''), '(', ''), ')', '') LIKE ?",
-                ['%'.substr($phone, -9)]
+                ['%'.$phone]
             );
         })->latest('id')->first();
+    }
+
+    private function invitationForSender(?int $invitationId, ?string $from): ?Invitation
+    {
+        $invitation = $invitationId ? Invitation::with(['guest', 'event'])->find($invitationId) : null;
+        $phone = substr(preg_replace('/\D/', '', (string) $from), -9);
+        $guestPhone = substr(preg_replace('/\D/', '', (string) $invitation?->guest?->phone_number), -9);
+
+        // Never act on (or reveal) an invitation that belongs to another number.
+        return $invitation && ($phone === '' || $guestPhone === $phone) ? $invitation : null;
     }
 
     private function resolveReplyAction(string $reply): ?string
