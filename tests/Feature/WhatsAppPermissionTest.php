@@ -207,11 +207,11 @@ class WhatsAppPermissionTest extends TestCase
     public function test_sms_permission_does_not_allow_whatsapp_and_whatsapp_controls_are_hidden(): void
     {
         config([
-            'services.nextsms.api_url' => 'https://messaging-service.co.tz/api/sms/v2/text/single',
-            'services.nextsms.token' => 'test-nextsms-token',
-            'services.nextsms.from' => 'HARUSI',
+            'services.swalasms.api_url' => 'https://api.swalasms.com/v1/sms/messages',
+            'services.swalasms.token' => 'test-swala-token',
+            'services.swalasms.sender_id' => 'Hamasika',
         ]);
-        Http::fake(['messaging-service.co.tz/*' => Http::response(['message_id' => 'nextsms-only'], 200)]);
+        Http::fake(['api.swalasms.com/*' => Http::response(['success' => true, 'data' => ['uid' => 'swala-only', 'status' => 'queued']], 202)]);
 
         [$user, $event, $guest, $invitation] = $this->makeInvitation(canSendWhatsApp: false, canSendSms: true);
 
@@ -254,7 +254,7 @@ class WhatsAppPermissionTest extends TestCase
         $this->actingAs($user)
             ->get(route('events.invitations.index', $event))
             ->assertOk()
-            ->assertSee('Send invitation SMS')
+            ->assertSee('Resend invitation SMS')
             ->assertDontSee('Send All Pending')
             ->assertDontSee('Prepare Invitation');
     }
@@ -412,6 +412,54 @@ class WhatsAppPermissionTest extends TestCase
         }
     }
 
+    public function test_sent_invitations_can_be_resent_on_whatsapp_and_sms(): void
+    {
+        config([
+            'services.swalasms.api_url' => 'https://api.swalasms.com/v1/sms/messages',
+            'services.swalasms.token' => 'test-swala-token',
+            'services.swalasms.sender_id' => 'Hamasika',
+        ]);
+        Http::fake([
+            'graph.facebook.com/*' => Http::sequence()
+                ->push(['messages' => [['id' => 'wamid.first']]])
+                ->push(['messages' => [['id' => 'wamid.resend']]]),
+            'api.swalasms.com/*' => Http::response(['success' => true, 'data' => ['uid' => 'swala-resend', 'status' => 'queued']], 202),
+        ]);
+
+        [$user, $event, , $invitation] = $this->makeInvitation(canSendWhatsApp: true, canSendSms: true);
+
+        $this->actingAs($user)->get(route('events.invitations.index', $event))
+            ->assertOk()
+            ->assertSee('title="Send WhatsApp invitation"', false)
+            ->assertSee('title="Send invitation SMS"', false)
+            ->assertDontSee('title="Resend WhatsApp invitation"', false);
+
+        $this->actingAs($user)->postJson(route('events.invitations.send', [$event, $invitation]))->assertOk();
+        $this->actingAs($user)->postJson(route('events.invitations.send-sms', [$event, $invitation]))->assertOk();
+
+        $this->actingAs($user)->get(route('events.invitations.index', $event))
+            ->assertOk()
+            ->assertSee('title="Resend WhatsApp invitation"', false)
+            ->assertSee(route('events.invitations.resend', [$event, $invitation]))
+            ->assertSee('title="Resend invitation SMS"', false)
+            ->assertSee('data-resend="1"', false);
+
+        $this->actingAs($user)
+            ->postJson(route('events.invitations.resend', [$event, $invitation]))
+            ->assertOk()
+            ->assertJsonPath('success', true);
+        $this->actingAs($user)
+            ->postJson(route('events.invitations.send-sms', [$event, $invitation]))
+            ->assertOk()
+            ->assertJsonPath('success', true);
+
+        $this->assertDatabaseCount('whatsapp_messages', 2);
+        $this->assertDatabaseCount('sms_messages', 2);
+        $event->refresh();
+        $this->assertSame(98, $event->whatsapp_balance);
+        $this->assertSame(98, $event->sms_balance);
+    }
+
     private function makeInvitation(bool $canSendWhatsApp = false, bool $isAdmin = false, bool $canSendSms = false): array
     {
         $user = User::create([
@@ -440,7 +488,7 @@ class WhatsAppPermissionTest extends TestCase
             'event_id' => $event->id,
             'full_name' => 'Permission Guest',
             'phone_number' => '0712345678',
-            'amount_contributed' => 100000,
+            'amount_contributed' => 150000,
             'paid_amount' => 100000,
             'card_type' => 'double',
         ]);

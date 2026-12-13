@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
-class NextSmsService
+class SwalaSmsService
 {
     public function send(Guest $guest, Event $event, string $messageType, ?Invitation $invitation = null): SmsMessage
     {
@@ -22,47 +22,45 @@ class NextSmsService
             'invitation_id' => $invitation?->id,
             'message_type' => $messageType,
             'to_phone' => $guest->formatted_phone,
-            'from_name' => (string) config('services.nextsms.from'),
+            'from_name' => (string) config('services.swalasms.sender_id'),
             'text' => $this->messageText($guest, $event, $messageType, $invitation),
             'reference' => $reference,
             'status' => 'queued',
         ]);
 
-        $token = (string) config('services.nextsms.token');
-        $from = (string) config('services.nextsms.from');
+        $token = (string) config('services.swalasms.token');
+        $senderId = (string) config('services.swalasms.sender_id');
 
-        if ($token === '' || $from === '' || $message->to_phone === '') {
-            return $this->markFailed($message, 'NextSMS credentials or guest phone number are missing.');
+        if ($token === '' || $senderId === '' || $message->to_phone === '') {
+            return $this->markFailed($message, 'SwalaSMS credentials, sender ID or guest phone number are missing.');
         }
 
         // Every SMS is paid for from the event's SMS balance. The credit is
-        // reserved up front and given back if NextSMS does not accept it.
+        // reserved up front and given back if SwalaSMS does not accept it.
         if (! $event->reserveMessageCredit(Event::CHANNEL_SMS)) {
             return $this->markFailed($message, 'This event has no SMS balance left. Add SMS balance to send messages.');
         }
 
         try {
             $response = Http::withToken($token)
+                ->withHeaders(['Idempotency-Key' => $reference])
                 ->acceptJson()
                 ->asJson()
                 ->timeout(30)
-                ->post(config('services.nextsms.api_url'), [
-                    'from' => $from,
-                    'to' => $message->to_phone,
-                    'text' => $message->text,
-                    'flash' => 0,
-                    'reference' => $reference,
+                ->post(config('services.swalasms.api_url'), [
+                    'sender_id' => $senderId,
+                    'recipient' => '+'.$message->to_phone,
+                    'message' => $message->text,
                 ]);
 
             $body = $response->json();
 
-            if (! $response->successful()) {
+            if (! $response->successful() || data_get($body, 'success') === false) {
                 $event->releaseMessageCredit(Event::CHANNEL_SMS);
 
                 $error = data_get($body, 'message')
                     ?? data_get($body, 'error')
-                    ?? $response->body()
-                    ?? 'NextSMS rejected the message.';
+                    ?? ($response->body() ?: 'SwalaSMS rejected the message.');
 
                 $message->update([
                     'status' => 'failed',
@@ -75,9 +73,8 @@ class NextSmsService
             }
 
             $message->update([
-                'provider_message_id' => data_get($body, 'message_id')
-                    ?? data_get($body, 'data.message_id')
-                    ?? data_get($body, 'id'),
+                'provider_message_id' => data_get($body, 'data.uid')
+                    ?? data_get($body, 'request_uid'),
                 'status' => 'sent',
                 'response' => is_array($body) ? $body : ['body' => $response->body()],
                 'status_updated_at' => now(),
@@ -107,8 +104,8 @@ class NextSmsService
                 ->implode("\n");
 
             if ($paymentDetails === '') {
-                $paymentNumber = (string) config('services.nextsms.reminder_payment_number');
-                $paymentName = (string) config('services.nextsms.reminder_payment_name');
+                $paymentNumber = (string) config('services.swalasms.reminder_payment_number');
+                $paymentName = (string) config('services.swalasms.reminder_payment_name');
                 $paymentDetails = trim($paymentName.': '.$paymentNumber, ': ');
             }
 

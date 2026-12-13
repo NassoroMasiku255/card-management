@@ -16,7 +16,7 @@ class PublicInvitationController extends Controller
         $guest = $invitation->guest;
         $cardType = $event->cardTypeForAmount((float) $guest->paid_amount);
         $daysRemaining = max(0, (int) now()->startOfDay()->diffInDays($event->event_date->startOfDay(), false));
-        $publicUrl = route('invitation.public', $qrCode);
+        $publicUrl = route('invitation.public', $invitation->qr_code_data);
 
         return view('invitations.public', compact(
             'invitation',
@@ -37,7 +37,7 @@ class PublicInvitationController extends Controller
             'event' => $invitation->event,
             'guest' => $invitation->guest,
             'invitation' => $invitation,
-            'backUrl' => route('invitation.public', $qrCode),
+            'backUrl' => route('invitation.public', $invitation->qr_code_data),
         ]);
     }
 
@@ -56,12 +56,16 @@ class PublicInvitationController extends Controller
             : 'Your response has been recorded. Thank you for letting us know.';
 
         return redirect()
-            ->route('invitation.public', $qrCode)
+            ->route('invitation.public', $invitation->qr_code_data)
             ->with('success', $message);
     }
 
     private function findInvitation(string $qrCode): Invitation
     {
+        // Links from a WhatsApp template whose button URL kept a literal
+        // "{{1}}" arrive as "{{1}}G1-XXXX"; strip it so those links still work.
+        $qrCode = preg_replace('/^(\{\{\s*1\s*\}\})+/', '', $qrCode);
+
         return Invitation::where('qr_code_data', $qrCode)->firstOrFail();
     }
 }

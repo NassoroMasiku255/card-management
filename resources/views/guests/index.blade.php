@@ -204,7 +204,7 @@
                     @if($canSendWhatsApp)
                     <td class="py-3 pl-5 pr-2 sm:pl-6 mobile-select" data-label="">
                         <input type="checkbox" class="guest-checkbox h-4 w-4 rounded border-surface-300 text-green-600 focus:ring-green-500"
-                            value="{{ $guest->id }}" aria-label="Select {{ $guest->full_name }}">
+                            value="{{ $guest->id }}" data-fully-paid="{{ $guest->isFullyPaid() ? 1 : 0 }}" aria-label="Select {{ $guest->full_name }}">
                     </td>
                     @endif
                     <td class="px-3 py-3" data-label="Guest">
@@ -294,7 +294,7 @@
                             </button>
                             @if($canSendWhatsApp)
                             <button type="button"
-                                onclick="openWhatsAppModal('{{ $guest->id }}', @js($guest->full_name))"
+                                onclick="openWhatsAppModal('{{ $guest->id }}', @js($guest->full_name), {{ $guest->isFullyPaid() ? 'true' : 'false' }})"
                                 data-guest-id="{{ $guest->id }}"
                                 data-guest-name="{{ $guest->full_name }}"
                                 class="icon-action text-green-600 hover:bg-green-50 hover:text-green-700" title="Send WhatsApp">
@@ -303,7 +303,7 @@
                             @endif
                             @if($canSendSms)
                             <button type="button"
-                                onclick="openSmsModal('{{ $guest->id }}', @js($guest->full_name))"
+                                onclick="openSmsModal('{{ $guest->id }}', @js($guest->full_name), {{ $guest->isFullyPaid() ? 'true' : 'false' }})"
                                 class="icon-action text-blue-600 hover:bg-blue-50 hover:text-blue-700" title="Send normal SMS">
                                 <i class="fas fa-inbox"></i>
                             </button>
@@ -365,9 +365,11 @@
                     <label class="block text-sm font-medium text-surface-700 mb-1">Message Type</label>
                     <select name="message_type" id="messageType" required class="input-field" onchange="syncTemplateName()">
                         <option value="invitation">Invitation Message</option>
-                        <option value="reminder">Reminder Message</option>
+                        <option value="reminder" id="whatsappReminderOption">Reminder Message</option>
                         <option value="other">Other Message</option>
                     </select>
+                    <p id="whatsappPaidNote" class="mt-1 hidden text-xs text-green-700"><i class="fas fa-circle-check mr-1"></i>Already paid in full, so reminders are turned off.</p>
+                    <p id="whatsappBulkPaidNote" class="mt-1 hidden text-xs text-green-700"></p>
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-surface-700 mb-1">WhatsApp Template</label>
@@ -431,9 +433,10 @@
                 <div>
                     <label for="smsMessageType" class="block text-sm font-medium text-surface-700 mb-1">Message Type</label>
                     <select id="smsMessageType" name="message_type" required class="input-field">
-                        <option value="reminder">Reminder</option>
+                        <option value="reminder" id="smsReminderOption">Reminder</option>
                         <option value="invitation">Invitation</option>
                     </select>
+                    <p id="smsPaidNote" class="mt-1 hidden text-xs text-green-700"><i class="fas fa-circle-check mr-1"></i>Already paid in full, so reminders are turned off for this guest.</p>
                 </div>
                 <div id="smsSendProgress" class="hidden text-sm text-surface-500">
                     <i class="fas fa-spinner fa-spin mr-1"></i> Sending SMS...
@@ -643,7 +646,15 @@
         document.getElementById('whatsappCancelBtn').textContent = 'Cancel';
     }
 
-    function openWhatsAppModal(guestId, guestName) {
+    function setReminderAvailable(option, available, note) {
+        if (!option) return;
+        option.disabled = !available;
+        option.textContent = option.dataset.label || (option.dataset.label = option.textContent);
+        if (!available) option.textContent += ' (already paid)';
+        note?.classList.toggle('hidden', available);
+    }
+
+    function openWhatsAppModal(guestId, guestName, fullyPaid) {
         const modal = document.getElementById('whatsappModal');
         const nameSpan = document.getElementById('modalGuestName');
 
@@ -651,6 +662,8 @@
         document.getElementById('whatsappModalTitle').textContent = 'Send WhatsApp Message';
         nameSpan.textContent = guestName;
         document.getElementById('messageType').value = 'invitation';
+        setReminderAvailable(document.getElementById('whatsappReminderOption'), !fullyPaid, document.getElementById('whatsappPaidNote'));
+        document.getElementById('whatsappBulkPaidNote').classList.add('hidden');
         resetWhatsAppProgress();
         syncTemplateName();
 
@@ -658,10 +671,11 @@
         document.body.style.overflow = 'hidden';
     }
 
-    function openSmsModal(guestId, guestName) {
+    function openSmsModal(guestId, guestName, fullyPaid) {
         document.getElementById('smsGuestId').value = guestId;
         document.getElementById('smsGuestName').textContent = guestName;
-        document.getElementById('smsMessageType').value = 'reminder';
+        document.getElementById('smsMessageType').value = fullyPaid ? 'invitation' : 'reminder';
+        setReminderAvailable(document.getElementById('smsReminderOption'), !fullyPaid, document.getElementById('smsPaidNote'));
         document.getElementById('smsSendProgress').classList.add('hidden');
         document.getElementById('smsModal').classList.remove('hidden');
         document.body.style.overflow = 'hidden';
@@ -680,6 +694,11 @@
         document.getElementById('whatsappModalTitle').textContent = 'Send WhatsApp to ' + ids.length + ' guests';
         document.getElementById('modalGuestName').textContent = ids.length + ' selected guests';
         document.getElementById('messageType').value = 'invitation';
+        const paidCount = document.querySelectorAll('.guest-checkbox:checked[data-fully-paid="1"]').length;
+        setReminderAvailable(document.getElementById('whatsappReminderOption'), paidCount < ids.length, document.getElementById('whatsappPaidNote'));
+        const bulkNote = document.getElementById('whatsappBulkPaidNote');
+        bulkNote.textContent = paidCount + ' of the selected guests ' + (paidCount === 1 ? 'has' : 'have') + ' already paid in full and will be skipped for reminders.';
+        bulkNote.classList.toggle('hidden', !paidCount || paidCount === ids.length);
         resetWhatsAppProgress();
         syncTemplateName();
 
@@ -799,11 +818,18 @@
         progressText.textContent = '0 of ' + ids.length + ' processed';
 
         let balanceMessage = null;
+        let skipped = 0;
 
         for (let index = 0; index < ids.length; index++) {
             if (stopMessageSend) break;
 
             const guestId = ids[index];
+            if (messageType === 'reminder' && ids.length > 1
+                && document.querySelector('.guest-checkbox[value="' + CSS.escape(guestId) + '"]')?.dataset.fullyPaid === '1') {
+                skipped++;
+                progressBar.style.width = Math.round(((index + 1) / ids.length) * 100) + '%';
+                continue;
+            }
             const statusCell = document.getElementById('whatsapp-status-cell-' + guestId);
             const previousStatusHtml = statusCell ? statusCell.innerHTML : '';
 
@@ -835,6 +861,13 @@
                     if (statusCell) statusCell.innerHTML = previousStatusHtml;
                     balanceMessage = data.message;
                     break;
+                }
+
+                if (data.reason === 'already_paid') {
+                    if (statusCell) statusCell.innerHTML = previousStatusHtml;
+                    skipped++;
+                    if (ids.length === 1) balanceMessage = data.message;
+                    continue;
                 }
 
                 if (statusCell) {
@@ -872,7 +905,8 @@
         clearGuestSelection();
 
         let summary = sent + ' message' + (sent === 1 ? '' : 's') + ' accepted' +
-            (failed ? ', ' + failed + ' failed' : '');
+            (failed ? ', ' + failed + ' failed' : '') +
+            (skipped ? ', ' + skipped + ' skipped (already paid)' : '');
         summary = (stopped ? 'Stopped. ' : '') + summary + '. Refresh later for delivery and RSVP updates.';
         if (balanceMessage) {
             summary = balanceMessage + (sent ? ' ' + sent + ' message' + (sent === 1 ? ' was' : 's were') + ' accepted before it ran out.' : '');
@@ -915,7 +949,7 @@
                 data = {};
             }
 
-            if (statusCell && data.reason !== 'insufficient_balance') {
+            if (statusCell && data.reason !== 'insufficient_balance' && data.reason !== 'already_paid') {
                 statusCell.innerHTML = renderMessageStatus(data.status);
             }
 

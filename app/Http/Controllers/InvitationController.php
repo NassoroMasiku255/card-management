@@ -8,7 +8,7 @@ use App\Models\Guest;
 use App\Models\Invitation;
 use App\Models\WhatsAppMessage;
 use App\Models\WhatsAppTemplate;
-use App\Services\NextSmsService;
+use App\Services\SwalaSmsService;
 use App\Services\WhatsAppService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -19,7 +19,7 @@ class InvitationController extends Controller
 {
     public function __construct(
         private readonly WhatsAppService $whatsapp,
-        private readonly NextSmsService $sms,
+        private readonly SwalaSmsService $sms,
     ) {}
 
     public function index(Request $request, Event $event)
@@ -296,6 +296,10 @@ class InvitationController extends Controller
 
         if ($request->message_type === 'invitation' && ! $this->qualifiesForInvitation($guest, $event)) {
             return $this->ineligibleInvitationResponse($request, $guest);
+        }
+
+        if ($request->message_type === 'reminder' && $guest->isFullyPaid()) {
+            return $this->alreadyPaidResponse($request, $guest);
         }
 
         $balanceChannel = $channel === 'sms' ? Event::CHANNEL_SMS : Event::CHANNEL_WHATSAPP;
@@ -590,6 +594,21 @@ class InvitationController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => $message,
+            ], 422);
+        }
+
+        return back()->with('error', $message);
+    }
+
+    private function alreadyPaidResponse(Request $request, Guest $guest)
+    {
+        $message = "{$guest->full_name} has already paid in full, so no reminder was sent.";
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success' => false,
+                'message' => $message,
+                'reason' => 'already_paid',
             ], 422);
         }
 

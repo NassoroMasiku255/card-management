@@ -55,6 +55,16 @@ class PublicInvitationTest extends TestCase
             ->assertSee(route('invitation.public', $invitation->qr_code_data));
     }
 
+    public function test_links_with_a_leftover_template_placeholder_still_open_the_invitation(): void
+    {
+        [$event, $guest, $invitation] = $this->makeInvitation();
+
+        $this->get('/invitation/%7B%7B1%7D%7D'.$invitation->qr_code_data)
+            ->assertOk()
+            ->assertSee($guest->full_name)
+            ->assertSee(route('invitation.public', $invitation->qr_code_data));
+    }
+
     public function test_guest_can_rsvp_from_the_public_invitation_page(): void
     {
         [, , $invitation] = $this->makeInvitation();

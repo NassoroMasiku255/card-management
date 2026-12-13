@@ -11,7 +11,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
-class NextSmsTest extends TestCase
+class SwalaSmsTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -20,17 +20,17 @@ class NextSmsTest extends TestCase
         parent::setUp();
 
         config([
-            'services.nextsms.api_url' => 'https://messaging-service.co.tz/api/sms/v2/text/single',
-            'services.nextsms.token' => 'test-nextsms-token',
-            'services.nextsms.from' => 'HARUSI',
-            'services.nextsms.reminder_payment_number' => '0712345678',
-            'services.nextsms.reminder_payment_name' => 'Jane Doe',
+            'services.swalasms.api_url' => 'https://api.swalasms.com/v1/sms/messages',
+            'services.swalasms.token' => 'test-swala-token',
+            'services.swalasms.sender_id' => 'Hamasika',
+            'services.swalasms.reminder_payment_number' => '0712345678',
+            'services.swalasms.reminder_payment_name' => 'Jane Doe',
         ]);
     }
 
     public function test_guest_list_can_send_and_persist_reminder_sms(): void
     {
-        Http::fake(['messaging-service.co.tz/*' => Http::response(['message_id' => 'nextsms-123'], 200)]);
+        Http::fake(['api.swalasms.com/*' => Http::response(['success' => true, 'data' => ['uid' => 'swala-123', 'status' => 'queued']], 202)]);
         [$user, $event, $guest] = $this->makeGuest();
 
         $this->actingAs($user)
@@ -45,27 +45,64 @@ class NextSmsTest extends TestCase
 
         $message = SmsMessage::firstOrFail();
         $this->assertSame('sent', $message->status);
-        $this->assertSame('nextsms-123', $message->provider_message_id);
+        $this->assertSame('swala-123', $message->provider_message_id);
         $this->assertSame('255712345678', $message->to_phone);
         $this->assertStringContainsString('TZS 200,000', $message->text);
         $this->assertStringContainsString('kwa ajili ya Wedding', $message->text);
         $this->assertStringContainsString('Jane Doe', $message->text);
         $this->assertNotNull($message->sent_at);
 
-        Http::assertSent(fn ($request) => $request->url() === 'https://messaging-service.co.tz/api/sms/v2/text/single'
-            && $request->hasHeader('Authorization', 'Bearer test-nextsms-token')
-            && $request['from'] === 'HARUSI'
-            && $request['to'] === '255712345678'
-            && $request['reference'] === $message->reference
-            && $request['flash'] === 0);
+        Http::assertSent(fn ($request) => $request->url() === 'https://api.swalasms.com/v1/sms/messages'
+            && $request->hasHeader('Authorization', 'Bearer test-swala-token')
+            && $request->hasHeader('Idempotency-Key', $message->reference)
+            && $request['sender_id'] === 'Hamasika'
+            && $request['recipient'] === '+255712345678'
+            && $request['message'] === $message->text);
+    }
+
+    public function test_reminders_are_not_sent_to_guests_who_have_paid_in_full(): void
+    {
+        Http::fake();
+        [$user, $event, $guest] = $this->makeGuest();
+        $guest->update(['paid_amount' => 200000]);
+
+        foreach (['sms', 'whatsapp'] as $channel) {
+            $this->actingAs($user)
+                ->postJson(route('events.guests.send-message', [$event, $guest]), [
+                    'channel' => $channel,
+                    'message_type' => 'reminder',
+                    'template_name' => 'wedding_reminder',
+                ])
+                ->assertStatus(422)
+                ->assertJsonPath('success', false)
+                ->assertJsonPath('reason', 'already_paid');
+        }
+
+        Http::assertNothingSent();
+        $this->assertDatabaseCount('sms_messages', 0);
+        $this->assertDatabaseCount('whatsapp_messages', 0);
+        $this->assertSame(100, $event->fresh()->sms_balance);
+        $this->assertSame(100, $event->fresh()->whatsapp_balance);
+    }
+
+    public function test_guest_list_marks_fully_paid_guests_for_disabled_reminders(): void
+    {
+        [$user, $event, $guest] = $this->makeGuest();
+        $guest->update(['paid_amount' => 200000]);
+
+        $this->actingAs($user)
+            ->get(route('events.guests.index', $event))
+            ->assertOk()
+            ->assertSee('data-fully-paid="1"', false)
+            ->assertSee("openSmsModal('{$guest->id}', 'Jane Doe', true)", false);
     }
 
     public function test_all_event_payment_accounts_are_included_in_the_reminder_sms(): void
     {
-        Http::fake(['messaging-service.co.tz/*' => Http::response(['status' => 'accepted'], 200)]);
+        Http::fake(['api.swalasms.com/*' => Http::response(['success' => true, 'data' => ['uid' => 'swala-accepted', 'status' => 'queued']], 202)]);
         config([
-            'services.nextsms.reminder_payment_number' => '00000000',
-            'services.nextsms.reminder_payment_name' => 'Legacy Global Account',
+            'services.swalasms.reminder_payment_number' => '00000000',
+            'services.swalasms.reminder_payment_name' => 'Legacy Global Account',
         ]);
         [$user, $event, $guest] = $this->makeGuest();
 
@@ -147,7 +184,7 @@ class NextSmsTest extends TestCase
 
     public function test_invitation_queue_can_send_sms_with_the_public_invitation_link(): void
     {
-        Http::fake(['messaging-service.co.tz/*' => Http::response(['status' => 'accepted'], 200)]);
+        Http::fake(['api.swalasms.com/*' => Http::response(['success' => true, 'data' => ['uid' => 'swala-accepted', 'status' => 'queued']], 202)]);
         [$user, $event, $guest, $invitation] = $this->makeGuest();
 
         $this->actingAs($user)
@@ -164,7 +201,7 @@ class NextSmsTest extends TestCase
 
     public function test_provider_rejection_is_persisted_as_failed(): void
     {
-        Http::fake(['messaging-service.co.tz/*' => Http::response(['message' => 'Invalid sender'], 422)]);
+        Http::fake(['api.swalasms.com/*' => Http::response(['success' => false, 'error_code' => 'INVALID_SENDER', 'message' => 'Invalid sender'], 422)]);
         [$user, $event, $guest] = $this->makeGuest();
 
         $this->actingAs($user)
@@ -229,7 +266,7 @@ class NextSmsTest extends TestCase
             ->assertOk()
             ->assertSee('SMS Message')
             ->assertSee('Sent')
-            ->assertSee('Send invitation SMS');
+            ->assertSee('Resend invitation SMS');
     }
 
     private function makeGuest(): array
@@ -250,7 +287,7 @@ class NextSmsTest extends TestCase
             'full_name' => 'Jane Doe',
             'phone_number' => '0712345678',
             'amount_contributed' => 200000,
-            'paid_amount' => 200000,
+            'paid_amount' => 150000,
         ]);
         $invitation = Invitation::create([
             'event_id' => $event->id,

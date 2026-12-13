@@ -262,39 +262,32 @@
                                 title="Copy public invitation link">
                                 <i class="fas fa-link"></i>
                             </button>
-                            @if($canSendWhatsApp && $invitation->send_status === 'pending')
-                            <button type="button" class="prepare-invitation-btn icon-action text-green-600 hover:bg-green-50 hover:text-green-700 font-medium"
+                            @if($canSendWhatsApp)
+                            @php
+                                $waMode = match ($invitation->send_status) { 'pending' => 'send', 'failed' => 'retry', default => 'resend' };
+                            @endphp
+                            <button type="button" class="prepare-invitation-btn icon-action font-medium {{ $waMode === 'retry' ? 'text-amber-600 hover:bg-amber-50 hover:text-amber-700' : 'text-green-600 hover:bg-green-50 hover:text-green-700' }}"
                                 data-invitation-id="{{ $invitation->id }}"
                                 data-guest-name="{{ $invitation->guest->full_name }}"
                                 data-guest-unique-id="{{ $invitation->guest->unique_id }}"
                                 data-phone="{{ $invitation->guest->phone_number }}"
-                                data-action-url="{{ route('events.invitations.send', [$event, $invitation]) }}"
+                                data-mode="{{ $waMode }}"
+                                data-action-url="{{ $waMode === 'send' ? route('events.invitations.send', [$event, $invitation]) : route('events.invitations.resend', [$event, $invitation]) }}"
+                                data-resend-url="{{ route('events.invitations.resend', [$event, $invitation]) }}"
                                 data-card-image-url="{{ $invitation->card_image_url }}"
                                 data-public-url="{{ route('invitation.public', $invitation->qr_code_data) }}"
-                                title="Send WhatsApp invitation">
-                                <i class="fab fa-whatsapp text-lg"></i>
+                                title="{{ ['send' => 'Send WhatsApp invitation', 'retry' => 'Retry WhatsApp invitation', 'resend' => 'Resend WhatsApp invitation'][$waMode] }}">
+                                <span class="relative inline-flex"><i class="fab fa-whatsapp text-lg"></i>@if($waMode !== 'send')<i class="fas fa-rotate-right absolute -bottom-1 -right-2 rounded-full bg-white text-[9px]"></i>@endif</span>
                             </button>
-                            @elseif($canSendWhatsApp && $invitation->send_status === 'failed')
-                            <button type="button" class="prepare-invitation-btn icon-action text-amber-600 hover:bg-amber-50 hover:text-amber-700 font-medium"
-                                data-invitation-id="{{ $invitation->id }}"
-                                data-guest-name="{{ $invitation->guest->full_name }}"
-                                data-guest-unique-id="{{ $invitation->guest->unique_id }}"
-                                data-phone="{{ $invitation->guest->phone_number }}"
-                                data-action-url="{{ route('events.invitations.resend', [$event, $invitation]) }}"
-                                data-card-image-url="{{ $invitation->card_image_url }}"
-                                data-public-url="{{ route('invitation.public', $invitation->qr_code_data) }}"
-                                title="Retry WhatsApp invitation">
-                                <i class="fab fa-whatsapp text-lg"></i>
-                            </button>
-                            @elseif($canSendWhatsApp)
-                            <span class="icon-action text-green-500" title="Invitation already sent"><i class="fas fa-check"></i></span>
                             @endif
                             @if($canSendSms)
                             <form method="POST" action="{{ route('events.invitations.send-sms', [$event, $invitation]) }}" class="inline-flex invitation-sms-form"
-                                data-no-loading data-invitation-id="{{ $invitation->id }}">
+                                data-no-loading data-invitation-id="{{ $invitation->id }}" data-guest-name="{{ $invitation->guest->full_name }}"
+                                data-resend="{{ $invitation->latestSmsMessage?->status === 'sent' || in_array($invitation->latestSmsMessage?->status, ['delivered', 'read'], true) ? 1 : 0 }}">
                                 @csrf
-                                <button type="submit" class="icon-action text-sky-600 hover:bg-sky-50 hover:text-sky-700" title="Send invitation SMS">
-                                    <i class="fas fa-inbox"></i>
+                                <button type="submit" class="icon-action text-sky-600 hover:bg-sky-50 hover:text-sky-700"
+                                    title="{{ $invitation->latestSmsMessage ? 'Resend invitation SMS' : 'Send invitation SMS' }}">
+                                    <span class="relative inline-flex"><i class="fas fa-inbox"></i>@if($invitation->latestSmsMessage)<i class="fas fa-rotate-right absolute -bottom-1 -right-2 rounded-full bg-white text-[9px]"></i>@endif</span>
                                 </button>
                             </form>
                             @endif
@@ -697,17 +690,18 @@ function updateInvitationRow(invitationId, data) {
     const actionCell = document.getElementById('action-cell-' + invitationId);
     if (!statusCell || !actionCell) return;
 
-    const existingLinks = Array.from(actionCell.querySelectorAll('a')).map(link => link.outerHTML).join('');
     const sendStatus = data.invitation?.send_status || (data.success ? 'sent' : 'pending');
     statusCell.innerHTML = invitationStatusBadge(sendStatus);
 
-    if (data.success) {
-        const imageLink = data.invitation?.card_image_url
-            ? '<a href="' + escapeHtml(data.invitation.card_image_url) + '" target="_blank" class="text-purple-600 hover:text-purple-700 text-sm" title="View sent card image"><i class="fas fa-image"></i></a>'
-            : '';
-
-        actionCell.innerHTML = '<div class="flex flex-wrap items-center gap-3">' + existingLinks + imageLink +
-            '<span class="text-surface-400 text-sm" title="Invitation sent"><i class="fas fa-check"></i></span></div>';
+    const whatsappButton = actionCell.querySelector('.prepare-invitation-btn');
+    if (whatsappButton && (data.success || sendStatus === 'failed')) {
+        const mode = data.success ? 'resend' : 'retry';
+        whatsappButton.dataset.mode = mode;
+        whatsappButton.dataset.actionUrl = whatsappButton.dataset.resendUrl;
+        whatsappButton.title = mode === 'resend' ? 'Resend WhatsApp invitation' : 'Retry WhatsApp invitation';
+        whatsappButton.classList.toggle('text-green-600', mode === 'resend');
+        whatsappButton.classList.toggle('text-amber-600', mode === 'retry');
+        whatsappButton.innerHTML = '<span class="relative inline-flex"><i class="fab fa-whatsapp text-lg"></i><i class="fas fa-rotate-right absolute -bottom-1 -right-2 rounded-full bg-white text-[9px]"></i></span>';
     }
 
     if (data.invitation?.card_image_url) {
@@ -859,7 +853,7 @@ function resetInvitationModalState() {
     const submitButton = document.getElementById('invitationSubmitBtn');
     submitButton.disabled = false;
     submitButton.classList.remove('opacity-70', 'cursor-not-allowed');
-    submitButton.innerHTML = '<i class="fab fa-whatsapp mr-2"></i> Send Invitation';
+    submitButton.innerHTML = '<i class="fab fa-whatsapp mr-2"></i> ' + (activeInvitation?.mode === 'resend' ? 'Resend Invitation' : 'Send Invitation');
 }
 
 function openInvitationModal(button) {
@@ -873,6 +867,7 @@ function openInvitationModal(button) {
         guestUniqueId: button.dataset.guestUniqueId,
         phone: button.dataset.phone,
         actionUrl: button.dataset.actionUrl,
+        mode: button.dataset.mode || 'send',
         cardImageUrl: cardImageUrl,
         publicUrl: button.dataset.publicUrl || '',
     };
@@ -1172,7 +1167,7 @@ document.getElementById('invitationForm')?.addEventListener('submit', async func
         sendingInvitation = false;
         submitButton.disabled = false;
         submitButton.classList.remove('opacity-70', 'cursor-not-allowed');
-        submitButton.innerHTML = '<i class="fab fa-whatsapp mr-2"></i> Send Invitation';
+        submitButton.innerHTML = '<i class="fab fa-whatsapp mr-2"></i> ' + (activeInvitation?.mode === 'resend' ? 'Resend Invitation' : 'Send Invitation');
     }
 });
 
@@ -1387,10 +1382,13 @@ document.addEventListener('submit', async function (event) {
 
     const button = form.querySelector('button[type="submit"]');
     if (button.disabled) return;
+    if (form.dataset.resend === '1'
+        && !confirm('Resend the invitation SMS to ' + form.dataset.guestName + '? It uses 1 SMS from the event balance.')) return;
 
     const statusCell = document.getElementById('sms-status-cell-' + form.dataset.invitationId);
     const originalButtonHtml = button.innerHTML;
     const originalStatusHtml = statusCell?.innerHTML;
+    let lastSmsSucceeded = false;
 
     button.disabled = true;
     button.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
@@ -1416,6 +1414,7 @@ document.addEventListener('submit', async function (event) {
             statusCell.innerHTML = data.status ? smsStatusBadge(data.status.state) : originalStatusHtml;
         }
 
+        lastSmsSucceeded = !!data.success;
         showInvitationToast(
             data.message || (data.success ? 'SMS sent.' : 'Failed to send SMS.'),
             data.success ? 'success' : 'warning'
@@ -1427,6 +1426,11 @@ document.addEventListener('submit', async function (event) {
 
     button.disabled = false;
     button.innerHTML = originalButtonHtml;
+    if (lastSmsSucceeded) {
+        form.dataset.resend = '1';
+        button.title = 'Resend invitation SMS';
+        button.innerHTML = '<span class="relative inline-flex"><i class="fas fa-inbox"></i><i class="fas fa-rotate-right absolute -bottom-1 -right-2 rounded-full bg-white text-[9px]"></i></span>';
+    }
 });
 </script>
 @endpush

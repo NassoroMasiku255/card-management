@@ -128,6 +128,11 @@ class Guest extends Model
         return 'partial';
     }
 
+    public function isFullyPaid(): bool
+    {
+        return in_array($this->payment_status, ['paid', 'overpaid'], true);
+    }
+
     public function getPaymentStatusLabelAttribute(): string
     {
         return match ($this->payment_status) {

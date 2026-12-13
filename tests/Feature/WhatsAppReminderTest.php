@@ -384,7 +384,7 @@ class WhatsAppReminderTest extends TestCase
             'full_name' => 'Jane Doe',
             'phone_number' => '0712345678',
             'amount_contributed' => 200000,
-            'paid_amount' => 200000,
+            'paid_amount' => 150000,
         ]);
 
         $invitation = Invitation::create([

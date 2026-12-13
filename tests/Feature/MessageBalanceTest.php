@@ -31,9 +31,9 @@ class MessageBalanceTest extends TestCase
             'services.whatsapp.reminder_template_language' => 'sw',
             'services.whatsapp.payment_template_name' => 'payment_notification',
             'services.whatsapp.payment_template_language' => 'sw',
-            'services.nextsms.api_url' => 'https://messaging-service.co.tz/api/sms/v2/text/single',
-            'services.nextsms.token' => 'test-nextsms-token',
-            'services.nextsms.from' => 'HARUSI',
+            'services.swalasms.api_url' => 'https://api.swalasms.com/v1/sms/messages',
+            'services.swalasms.token' => 'test-swala-token',
+            'services.swalasms.sender_id' => 'Hamasika',
         ]);
     }
 
@@ -155,7 +155,7 @@ class MessageBalanceTest extends TestCase
 
     public function test_sms_uses_the_sms_balance_and_is_blocked_at_zero(): void
     {
-        Http::fake(['messaging-service.co.tz/*' => Http::response(['message_id' => 'sms-1'], 200)]);
+        Http::fake(['api.swalasms.com/*' => Http::response(['success' => true, 'data' => ['uid' => 'sms-1', 'status' => 'queued']], 202)]);
         [$user, $event, $guest, $invitation] = $this->makeInvitation(whatsapp: 4, sms: 1);
 
         $this->actingAs($user)
@@ -279,7 +279,7 @@ class MessageBalanceTest extends TestCase
             'event_id' => $event->id,
             'full_name' => 'Balance Guest',
             'phone_number' => '0712345678',
-            'amount_contributed' => 100000,
+            'amount_contributed' => 150000,
             'paid_amount' => 100000,
             'card_type' => 'double',
         ]);
