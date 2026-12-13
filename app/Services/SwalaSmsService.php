@@ -23,7 +23,7 @@ class SwalaSmsService
             'message_type' => $messageType,
             'to_phone' => $guest->formatted_phone,
             'from_name' => (string) config('services.swalasms.sender_id'),
-            'text' => $this->messageText($guest, $event, $messageType, $invitation),
+            'text' => $this->plainSmsText($this->messageText($guest, $event, $messageType, $invitation)),
             'reference' => $reference,
             'status' => 'queued',
         ]);
@@ -111,7 +111,7 @@ class SwalaSmsService
 
             $paymentSection = $paymentDetails !== '' ? "\n\nNamba za malipo:\n\n{$paymentDetails}\n\n" : "\n\n";
 
-            return "Habari {$guest->full_name}, tunakushukuru kwa ahadi yako ya TZS {$amount} kwa ajili ya {$event->name}.\nTunakukumbusha kwa upole kutuma mchango wako kabla ya tarehe {$date}.{$paymentSection}Mungu akubariki sana. 🙏";
+            return "Habari {$guest->full_name}, tunakushukuru kwa ahadi yako ya TZS {$amount} kwa ajili ya {$event->name}.\nTunakukumbusha kwa upole kutuma mchango wako kabla ya tarehe {$date}.{$paymentSection}Mungu akubariki sana.";
         }
 
         $date = $event->event_date?->format('d/m/Y') ?? '';
@@ -122,7 +122,25 @@ class SwalaSmsService
             ->implode(', ');
         $link = $invitation ? route('invitation.public', $invitation->qr_code_data) : '';
 
-        return "Ndugu/Rafiki {$guest->full_name}, Salamu nyingi kutoka kwetu! 🤍 Kwa neema ya Mungu, tunakualika katika {$event->name} tarehe {$date}, {$location}, saa {$time}. Tunakualika kwa upendo kuungana nasi katika siku hii maalum. Uwepo wako utaongeza furaha yetu. Namba ya mualika: {$guest->unique_id}. Ona muliko wako: {$link}";
+        return "Ndugu/Rafiki {$guest->full_name}, Salamu nyingi kutoka kwetu! Kwa neema ya Mungu, tunakualika katika {$event->name} tarehe {$date}, {$location}, saa {$time}. Tunakualika kwa upendo kuungana nasi katika siku hii maalum. Uwepo wako utaongeza furaha yetu. Namba ya mualika: {$guest->unique_id}. Ona muliko wako: {$link}";
+    }
+
+    /**
+     * Networks allow at most 5 SMS parts. One emoji or other non-GSM character
+     * switches the whole message to Unicode (67 instead of 153 characters per
+     * part), so keep the text to the GSM-7 alphabet.
+     */
+    private function plainSmsText(string $text): string
+    {
+        $text = strtr($text, [
+            '‘' => "'", '’' => "'", '‚' => "'", '“' => '"', '”' => '"', '„' => '"',
+            '–' => '-', '—' => '-', '…' => '...', "\u{00A0}" => ' ', '•' => '-',
+        ]);
+
+        $gsm = '@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&\'()*+,\-.\/0-9:;<=>?¡A-ZÄÖÑÜ§¿a-zäöñüà^{}\\\[~\]|€';
+        $text = preg_replace('/[^'.$gsm.']/u', '', $text);
+
+        return trim(preg_replace('/[ ]{2,}/', ' ', $text));
     }
 
     private function markFailed(SmsMessage $message, string $error): SmsMessage

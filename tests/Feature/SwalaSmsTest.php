@@ -143,7 +143,7 @@ class SwalaSmsTest extends TestCase
             "Habari Jane Doe, tunakushukuru kwa ahadi yako ya TZS 200,000 kwa ajili ya Wedding.\n"
                 ."Tunakukumbusha kwa upole kutuma mchango wako kabla ya tarehe 10/12/2026.\n\n"
                 .'Namba za malipo:' ."\n\nM-Pesa: 0755000111. Jane Doe\nCRDB: 0155000222. John Doe\n\n"
-                .'Mungu akubariki sana. 🙏',
+                .'Mungu akubariki sana.',
             $message->text
         );
         $this->assertStringNotContainsString('Legacy Global Account', $message->text);
@@ -197,6 +197,25 @@ class SwalaSmsTest extends TestCase
         $this->assertStringContainsString($guest->unique_id, $message->text);
         $this->assertStringContainsString(route('invitation.public', $invitation->qr_code_data), $message->text);
         $this->assertSame('sent', $message->status);
+    }
+
+    public function test_sms_text_is_kept_to_plain_gsm_characters(): void
+    {
+        Http::fake(['api.swalasms.com/*' => Http::response(['success' => true, 'data' => ['uid' => 'swala-plain', 'status' => 'queued']], 202)]);
+        [$user, $event, $guest, $invitation] = $this->makeGuest();
+        $guest->update(['full_name' => 'Asha 🌸 O’Neil']);
+        $event->update(['name' => 'Harusi – Asha & Juma 💍']);
+
+        $this->actingAs($user)
+            ->post(route('events.invitations.send-sms', [$event, $invitation]))
+            ->assertRedirect();
+
+        $text = SmsMessage::where('message_type', 'invitation')->firstOrFail()->text;
+        $this->assertStringContainsString("Asha O'Neil", $text);
+        $this->assertStringContainsString('Harusi - Asha & Juma', $text);
+        $this->assertStringContainsString(route('invitation.public', $invitation->qr_code_data), $text);
+        $this->assertDoesNotMatchRegularExpression('/[\x{1F000}-\x{1FFFF}\x{2600}-\x{27BF}’–]/u', $text);
+        Http::assertSent(fn ($request) => $request['message'] === $text);
     }
 
     public function test_provider_rejection_is_persisted_as_failed(): void
