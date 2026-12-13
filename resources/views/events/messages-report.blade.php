@@ -20,6 +20,7 @@
         'invitation' => ['icon' => 'fa-envelope-open-text', 'tone' => 'bg-primary-50 text-primary-600'],
         'reminder' => ['icon' => 'fa-bell', 'tone' => 'bg-amber-50 text-amber-600'],
         'payment_thank_you' => ['icon' => 'fa-hand-holding-heart', 'tone' => 'bg-green-50 text-green-600'],
+        'details_link' => ['icon' => 'fa-link', 'tone' => 'bg-sky-50 text-sky-600'],
     ];
 
     $guestTotal = $event->guests->count();

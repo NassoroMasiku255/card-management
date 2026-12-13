@@ -9,11 +9,18 @@ use App\Models\Invitation;
 use App\Models\WhatsAppMessage;
 use App\Models\WhatsAppTemplate;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class WhatsAppService
 {
+    public const REPLY_ATTENDING = 'attending';
+
+    public const REPLY_NOT_ATTENDING = 'not_attending';
+
+    public const REPLY_VIEW = 'view';
+
     private string $apiUrl;
 
     private string $phoneNumberId;
@@ -25,8 +32,6 @@ class WhatsAppService
     private string $templateName;
 
     private string $templateLanguage;
-
-    private string $invitationButtonIndex;
 
     private string $defaultImageUrl;
 
@@ -52,7 +57,6 @@ class WhatsAppService
         $this->accessToken = (string) (config('services.whatsapp.access_token') ?? '');
         $this->templateName = (string) (config('services.whatsapp.template_name') ?? 'wedding_invitation');
         $this->templateLanguage = (string) (config('services.whatsapp.template_language') ?? 'en_US');
-        $this->invitationButtonIndex = (string) (config('services.whatsapp.invitation_button_index') ?? '2');
         $this->defaultImageUrl = (string) (config('services.whatsapp.default_image_url') ?? '');
         $this->reminderTemplateName = (string) (config('services.whatsapp.reminder_template_name') ?? 'reminder_sw');
         $this->reminderTemplateLanguage = (string) (config('services.whatsapp.reminder_template_language') ?? 'sw');
@@ -177,18 +181,7 @@ class WhatsAppService
             $this->invitationParameterKeys($dbTemplate?->body_text)
         );
 
-        $buttonParameters = [];
-        $buttonIndex = $this->templateUrlButtonIndex($dbTemplate);
-
-        if ($buttonIndex !== null) {
-            $buttonParameters = [
-                'sub_type' => 'url',
-                'index' => (string) $buttonIndex,
-                'parameters' => [
-                    ['type' => 'text', 'text' => (string) $invitation->qr_code_data],
-                ],
-            ];
-        }
+        $buttonParameters = $this->invitationQuickReplyButtons($dbTemplate, $invitation);
 
         return $this->sendTemplateMessage(
             phone: $guest->formatted_phone,
@@ -213,8 +206,8 @@ class WhatsAppService
         $templates = WhatsAppTemplate::approved()->get();
 
         return $templates->first(fn (WhatsAppTemplate $template) => $this->templateBodyParameterCount($template->body_text) === 5
-                && $this->templateUrlButtonIndex($template) !== null)
-            ?? $templates->first(fn (WhatsAppTemplate $template) => $this->templateUrlButtonIndex($template) !== null)
+                && $this->templateHasViewButton($template))
+            ?? $templates->first(fn (WhatsAppTemplate $template) => $this->templateHasViewButton($template))
             ?? $templates->first();
     }
 
@@ -272,28 +265,60 @@ class WhatsAppService
         return empty($matches[1]) ? 0 : max(array_map('intval', $matches[1]));
     }
 
-    private function templateUrlButtonIndex(?WhatsAppTemplate $template): ?int
+    private function templateButtons(?WhatsAppTemplate $template): array
     {
-        if (! $template) {
-            return (int) $this->invitationButtonIndex;
+        foreach ($template?->components ?? [] as $component) {
+            if (strtoupper((string) ($component['type'] ?? '')) === 'BUTTONS') {
+                return $component['buttons'] ?? [];
+            }
         }
 
+        return [];
+    }
+
+    private function templateHasViewButton(?WhatsAppTemplate $template): bool
+    {
+        foreach ($this->templateButtons($template) as $button) {
+            if (strtoupper((string) ($button['type'] ?? '')) === 'QUICK_REPLY'
+                && $this->resolveReplyAction((string) ($button['text'] ?? '')) === self::REPLY_VIEW) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Tag each quick-reply button with a payload naming the invitation
+     * (rsvp_yes_{id}, rsvp_no_{id}, view_{id}) so the webhook knows which
+     * guest replied even when one phone number has several invitations.
+     */
+    private function invitationQuickReplyButtons(?WhatsAppTemplate $template, Invitation $invitation): array
+    {
         $buttons = [];
 
-        foreach ($template->components ?? [] as $component) {
-            if (strtoupper((string) ($component['type'] ?? '')) === 'BUTTONS') {
-                $buttons = $component['buttons'] ?? [];
-                break;
+        foreach ($this->templateButtons($template) as $index => $button) {
+            if (strtoupper((string) ($button['type'] ?? '')) !== 'QUICK_REPLY') {
+                continue;
+            }
+
+            $payload = match ($this->resolveReplyAction((string) ($button['text'] ?? ''))) {
+                self::REPLY_ATTENDING => 'rsvp_yes_'.$invitation->id,
+                self::REPLY_NOT_ATTENDING => 'rsvp_no_'.$invitation->id,
+                self::REPLY_VIEW => 'view_'.$invitation->id,
+                default => null,
+            };
+
+            if ($payload) {
+                $buttons[] = [
+                    'sub_type' => 'quick_reply',
+                    'index' => (string) $index,
+                    'parameters' => [['type' => 'payload', 'payload' => $payload]],
+                ];
             }
         }
 
-        foreach ($buttons as $index => $button) {
-            if (strtoupper((string) ($button['type'] ?? '')) === 'URL') {
-                return (int) $index;
-            }
-        }
-
-        return null;
+        return $buttons;
     }
 
     private function invitationVenue(Event $event): string
@@ -439,12 +464,16 @@ class WhatsAppService
             ];
         }
 
-        if (! empty($buttonParameters)) {
+        $buttons = isset($buttonParameters['sub_type']) || isset($buttonParameters['parameters'])
+            ? [$buttonParameters]
+            : $buttonParameters;
+
+        foreach ($buttons as $button) {
             $components[] = [
                 'type' => 'button',
-                'sub_type' => $buttonParameters['sub_type'] ?? 'url',
-                'index' => (string) ($buttonParameters['index'] ?? '0'),
-                'parameters' => $this->sanitizeBodyParameters($buttonParameters['parameters'] ?? []),
+                'sub_type' => $button['sub_type'] ?? 'quick_reply',
+                'index' => (string) ($button['index'] ?? '0'),
+                'parameters' => $this->sanitizeBodyParameters($button['parameters'] ?? []),
             ];
         }
 
@@ -784,27 +813,30 @@ class WhatsAppService
             return;
         }
 
-        $rsvp = null;
+        $action = null;
 
         foreach ($replies as $reply) {
-            $rsvp = $this->resolveRsvpStatus($reply);
+            $action = $this->resolveReplyAction($reply);
 
-            if ($rsvp) {
+            if ($action) {
                 break;
             }
         }
 
-        if (! $rsvp) {
-            Log::channel('whatsapp')->info('WhatsApp reply did not contain a recognised RSVP status', [
+        match ($action) {
+            self::REPLY_VIEW => $this->sendInvitationDetailsLink($invitation, (string) $from, $message['id'] ?? null),
+            self::REPLY_ATTENDING, self::REPLY_NOT_ATTENDING => $this->recordRsvp($invitation, $action, $from),
+            default => Log::channel('whatsapp')->info('WhatsApp reply did not match a known action', [
                 'invitation_id' => $invitation->id,
                 'from' => $from,
                 'type' => $type,
                 'replies' => $replies,
-            ]);
+            ]),
+        };
+    }
 
-            return;
-        }
-
+    private function recordRsvp(Invitation $invitation, string $rsvp, ?string $from): void
+    {
         $invitation->markRsvp($rsvp);
 
         Log::channel('whatsapp')->info('RSVP received', [
@@ -812,6 +844,89 @@ class WhatsAppService
             'status' => $rsvp,
             'from' => $from,
         ]);
+    }
+
+    /**
+     * Reply to a "View" tap with the guest's public invitation page. This is a
+     * free-form reply inside the 24-hour window the guest opened by tapping,
+     * so it is not charged to the event's WhatsApp balance.
+     */
+    private function sendInvitationDetailsLink(Invitation $invitation, string $to, ?string $incomingMessageId): void
+    {
+        if ($to === '' || ($incomingMessageId && ! Cache::add('whatsapp:view-reply:'.$incomingMessageId, true, now()->addDay()))) {
+            return;
+        }
+
+        $invitation->loadMissing(['guest', 'event']);
+
+        $body = "Habari {$invitation->guest->full_name}! 👋\n\n"
+            ."Bofya kiungo hiki kuona kadi yako na maelezo kamili ya {$invitation->event->name}:\n"
+            .route('invitation.public', $invitation->qr_code_data);
+
+        $this->sendTextMessage($to, $body, $invitation, 'details_link');
+    }
+
+    private function sendTextMessage(string $phone, string $body, Invitation $invitation, string $messageType): bool
+    {
+        $payload = [
+            'messaging_product' => 'whatsapp',
+            'recipient_type' => 'individual',
+            'to' => $phone,
+            'type' => 'text',
+            'text' => ['preview_url' => true, 'body' => $body],
+        ];
+
+        $message = WhatsAppMessage::create([
+            'event_id' => $invitation->event_id,
+            'guest_id' => $invitation->guest_id,
+            'invitation_id' => $invitation->id,
+            'message_type' => $messageType,
+            'to_phone' => $phone,
+            'status' => WhatsAppMessage::STATUS_QUEUED,
+            'payload' => $payload,
+        ]);
+
+        try {
+            $response = Http::withToken($this->accessToken)
+                ->post("{$this->apiUrl}/{$this->phoneNumberId}/messages", $payload);
+        } catch (\Throwable $e) {
+            $message->update([
+                'status' => WhatsAppMessage::STATUS_FAILED,
+                'error' => ['message' => $e->getMessage()],
+                'error_message' => $e->getMessage(),
+                'failed_at' => now(),
+                'status_updated_at' => now(),
+            ]);
+            Log::channel('whatsapp')->error('WhatsApp text reply failed: '.$e->getMessage(), ['whatsapp_message_id' => $message->id]);
+
+            return false;
+        }
+
+        if ($response->successful()) {
+            $message->update([
+                'whatsapp_message_id' => $response->json('messages.0.id'),
+                'status' => WhatsAppMessage::STATUS_ACCEPTED,
+                'response' => $response->json(),
+                'status_updated_at' => now(),
+            ]);
+
+            return true;
+        }
+
+        $error = $response->json('error', []);
+        $message->update([
+            'status' => WhatsAppMessage::STATUS_FAILED,
+            'response' => $response->json(),
+            'error' => $error,
+            'error_code' => isset($error['code']) ? (string) $error['code'] : null,
+            'error_title' => $error['type'] ?? null,
+            'error_message' => $error['message'] ?? null,
+            'failed_at' => now(),
+            'status_updated_at' => now(),
+        ]);
+        Log::channel('whatsapp')->error('WhatsApp text reply rejected', ['body' => $response->json(), 'whatsapp_message_id' => $message->id]);
+
+        return false;
     }
 
     private function messageReplyCandidates(array $message): array
@@ -845,15 +960,21 @@ class WhatsAppService
      */
     private function resolveInvitation(string $reply, ?string $from): ?Invitation
     {
-        if (preg_match('/^rsvp_(?:yes|no)_(\d+)$/i', $reply, $matches)) {
-            return Invitation::find((int) $matches[1]);
+        $phone = preg_replace('/\D/', '', (string) $from);
+
+        if (preg_match('/^(?:rsvp_(?:yes|no)|view)_(\d+)$/i', $reply, $matches)) {
+            $invitation = Invitation::with('guest')->find((int) $matches[1]);
+            $guestPhone = preg_replace('/\D/', '', (string) $invitation?->guest?->phone_number);
+
+            // A typed "view_12" must not reveal another guest's invitation.
+            if ($invitation && ($phone === '' || substr($guestPhone, -9) === substr($phone, -9))) {
+                return $invitation;
+            }
         }
 
-        if (! $from) {
+        if ($phone === '') {
             return null;
         }
-
-        $phone = preg_replace('/\D/', '', $from);
 
         return Invitation::whereHas('guest', function ($query) use ($phone) {
             $query->whereRaw(
@@ -863,17 +984,22 @@ class WhatsAppService
         })->latest('id')->first();
     }
 
-    private function resolveRsvpStatus(string $reply): ?string
+    private function resolveReplyAction(string $reply): ?string
     {
         $normalized = strtolower(trim($reply));
 
         if (preg_match('/^rsvp_(yes|no)(_\d+)?$/', $normalized, $matches)) {
-            return $matches[1] === 'yes' ? 'attending' : 'not_attending';
+            return $matches[1] === 'yes' ? self::REPLY_ATTENDING : self::REPLY_NOT_ATTENDING;
+        }
+
+        if (preg_match('/^view(_\d+)?$/', $normalized)) {
+            return self::REPLY_VIEW;
         }
 
         return match (true) {
-            in_array($normalized, ['yes', 'y', 'ndiyo', 'nitakuja', 'nitahudhuria', 'attending', 'confirm'], true) => 'attending',
-            in_array($normalized, ['no', 'n', 'hapana', 'sitakuja', 'sitahudhuria', 'not attending', 'decline'], true) => 'not_attending',
+            in_array($normalized, ['yes', 'y', 'ndiyo', 'nitakuja', 'nitahudhuria', 'attending', 'confirm'], true) => self::REPLY_ATTENDING,
+            in_array($normalized, ['no', 'n', 'hapana', 'sitakuja', 'sitahudhuria', 'not attending', 'decline'], true) => self::REPLY_NOT_ATTENDING,
+            in_array($normalized, ['tazama', 'angalia', 'details', 'maelezo'], true) => self::REPLY_VIEW,
             default => null,
         };
     }

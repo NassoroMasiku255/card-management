@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Models\WebhookLog;
 use App\Models\WhatsAppMessage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -229,6 +230,80 @@ class WhatsAppWebhookTest extends TestCase
             ],
             $body
         );
+    }
+
+    public function test_view_reply_sends_the_guest_their_invitation_link(): void
+    {
+        Http::fake(['graph.facebook.com/*' => Http::response(['messages' => [['id' => 'wamid.details']]])]);
+        $invitation = $this->makeInvitation();
+        $payload = $this->buttonReplyPayload('view_'.$invitation->id, 'View', 'wamid.view-tap');
+
+        $this->postSigned($payload)->assertOk();
+        $this->postSigned($payload)->assertOk();
+
+        $url = route('invitation.public', $invitation->qr_code_data);
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($request) => $request['type'] === 'text'
+            && $request['to'] === '255712345678'
+            && str_contains($request['text']['body'], $url));
+
+        $this->assertSame('pending', $invitation->fresh()->rsvp_status);
+        $this->assertDatabaseHas('whatsapp_messages', [
+            'invitation_id' => $invitation->id,
+            'message_type' => 'details_link',
+            'whatsapp_message_id' => 'wamid.details',
+            'status' => WhatsAppMessage::STATUS_ACCEPTED,
+        ]);
+        $this->assertSame(0, $invitation->event->fresh()->whatsapp_balance);
+    }
+
+    public function test_view_title_without_a_payload_is_matched_by_phone(): void
+    {
+        Http::fake(['graph.facebook.com/*' => Http::response(['messages' => [['id' => 'wamid.details-title']]])]);
+        $invitation = $this->makeInvitation();
+
+        $this->postSigned($this->buttonReplyPayload('View', 'View', 'wamid.view-title'))->assertOk();
+
+        Http::assertSent(fn ($request) => str_contains(
+            $request['text']['body'] ?? '',
+            route('invitation.public', $invitation->qr_code_data)
+        ));
+    }
+
+    public function test_view_payload_for_another_guests_invitation_is_not_revealed(): void
+    {
+        Http::fake();
+        $invitation = $this->makeInvitation();
+
+        $payload = $this->buttonReplyPayload('view_'.$invitation->id, 'View', 'wamid.view-stranger');
+        $payload['entry'][0]['changes'][0]['value']['messages'][0]['from'] = '255799999999';
+
+        $this->postSigned($payload)->assertOk();
+
+        Http::assertNothingSent();
+        $this->assertDatabaseMissing('whatsapp_messages', ['message_type' => 'details_link']);
+    }
+
+    private function buttonReplyPayload(string $payload, string $text, string $messageId): array
+    {
+        return [
+            'object' => 'whatsapp_business_account',
+            'entry' => [[
+                'id' => '123',
+                'changes' => [[
+                    'field' => 'messages',
+                    'value' => [
+                        'messaging_product' => 'whatsapp',
+                        'messages' => [[
+                            'from' => '255712345678',
+                            'id' => $messageId,
+                            'type' => 'button',
+                            'button' => ['payload' => $payload, 'text' => $text],
+                        ]],
+                    ],
+                ]],
+            ]],
+        ];
     }
 
     private function makeInvitation(array $attributes = []): Invitation

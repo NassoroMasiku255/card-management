@@ -82,6 +82,7 @@ class EventMessageReportController extends Controller
             'invitation' => 'Invitations',
             'reminder' => 'Reminders',
             'payment_thank_you' => 'Payment thank-you',
+            'details_link' => 'View details replies',
         ];
 
         $typeStats = $messages

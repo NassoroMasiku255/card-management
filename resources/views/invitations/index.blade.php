@@ -555,7 +555,6 @@ const invitationPreviewData = {
     location: {!! json_encode($event->location) !!},
     hall: {!! json_encode($event->hall) !!},
     eventVenue: {!! json_encode(trim(implode(' ', array_filter([$event->hall, $event->location])))) !!},
-    invitationButtonIndex: {{ (int) config('services.whatsapp.invitation_button_index', 2) }},
     coverImageUrl: {!! json_encode($event->cover_image ? asset('storage/'.$event->cover_image) : config('services.whatsapp.default_image_url')) !!},
     templateName: {!! json_encode($defaultInvitationTemplate?->name ?? config('services.whatsapp.template_name')) !!},
     pendingUrl: {!! json_encode(route('events.invitations.pending', $event)) !!},
@@ -781,10 +780,9 @@ function invitationUrlButton(template) {
         String(component.type || '').toUpperCase() === 'BUTTONS'
     );
     const buttons = buttonsComponent?.buttons || [];
-    const configuredIndex = invitationPreviewData.invitationButtonIndex;
 
-    return buttons[configuredIndex]
-        || buttons.find(button => String(button.type || '').toUpperCase() === 'URL')
+    return buttons.find(button => String(button.type || '').toUpperCase() === 'QUICK_REPLY'
+            && String(button.text || '').trim().toLowerCase() === 'view')
         || null;
 }
 

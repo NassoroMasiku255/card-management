@@ -26,6 +26,7 @@ class PublicInvitationTest extends TestCase
             'services.whatsapp.access_token' => 'test-token',
             'services.whatsapp.template_name' => 'wedding_invitation',
             'services.whatsapp.template_language' => 'en_US',
+            'services.whatsapp.default_image_url' => 'https://example.test/card.jpg',
         ]);
     }
 
@@ -90,7 +91,7 @@ class PublicInvitationTest extends TestCase
         ])->assertSessionHasErrors('rsvp_status');
     }
 
-    public function test_whatsapp_invitation_body_and_url_button_include_guest_and_event_details(): void
+    public function test_whatsapp_invitation_sends_image_and_body_without_a_link_button(): void
     {
         Http::fake([
             'graph.facebook.com/*' => Http::response([
@@ -106,7 +107,7 @@ class PublicInvitationTest extends TestCase
         Http::assertSent(function ($request) use ($event, $guest, $invitation) {
             $components = collect($request->data()['template']['components']);
             $body = $components->firstWhere('type', 'body');
-            $button = $components->firstWhere('type', 'button');
+            $header = $components->firstWhere('type', 'header');
             $parameters = $body['parameters'] ?? [];
 
             return count($parameters) === 5
@@ -115,9 +116,8 @@ class PublicInvitationTest extends TestCase
                 && $parameters[2]['text'] === $event->event_date->format('d-M-Y')
                 && $parameters[3]['text'] === 'Main Hall Dar es Salaam'
                 && $parameters[4]['text'] === '16:00'
-                && $button['sub_type'] === 'url'
-                && $button['index'] === '2'
-                && $button['parameters'][0]['text'] === $invitation->qr_code_data;
+                && $header['parameters'][0]['type'] === 'image'
+                && ! $components->contains('type', 'button');
         });
     }
 
@@ -142,7 +142,7 @@ class PublicInvitationTest extends TestCase
                 ['type' => 'BUTTONS', 'buttons' => [
                     ['type' => 'QUICK_REPLY', 'text' => 'Nitahudhuria'],
                     ['type' => 'QUICK_REPLY', 'text' => 'Sitahudhuria'],
-                    ['type' => 'URL', 'text' => 'View', 'url' => 'https://example.test/invitation/{{1}}'],
+                    ['type' => 'QUICK_REPLY', 'text' => 'View'],
                 ]],
             ],
         ]);
@@ -154,12 +154,19 @@ class PublicInvitationTest extends TestCase
         Http::assertSent(function ($request) use ($guest, $invitation) {
             $components = collect($request->data()['template']['components']);
             $body = $components->firstWhere('type', 'body');
-            $button = $components->firstWhere('type', 'button');
+            $buttons = $components->where('type', 'button')->values();
 
             return count($body['parameters']) === 2
                 && $body['parameters'][0]['text'] === $guest->full_name
                 && $body['parameters'][1]['text'] === $invitation->qr_code_data
-                && $button['index'] === '2';
+                && $components->firstWhere('type', 'header')['parameters'][0]['type'] === 'image'
+                && $buttons->pluck('sub_type')->unique()->all() === ['quick_reply']
+                && $buttons->pluck('index')->all() === ['0', '1', '2']
+                && $buttons->pluck('parameters.0.payload')->all() === [
+                    'rsvp_yes_'.$invitation->id,
+                    'rsvp_no_'.$invitation->id,
+                    'view_'.$invitation->id,
+                ];
         });
     }
 
@@ -187,7 +194,7 @@ class PublicInvitationTest extends TestCase
 
             return $request->data()['template']['name'] === 'wedding_invitation_premium'
                 && count($body['parameters'] ?? []) === 5
-                && $components->firstWhere('type', 'button')['sub_type'] === 'url';
+                && ! $components->contains('sub_type', 'url');
         });
     }
 
