@@ -55,7 +55,7 @@ class ScannerController extends Controller
                 'guest' => [
                     'name' => $guest->full_name,
                     'unique_id' => $guest->unique_id,
-                    'card_type' => $guest->card_type,
+                    'card_type' => $invitation->card_type_override ?: $guest->card_type,
                     'already_checked_in' => true,
                     'checked_in_at' => $invitation->checked_in_at->format('d M Y H:i'),
                 ],
@@ -70,7 +70,7 @@ class ScannerController extends Controller
                 'name' => $guest->full_name,
                 'unique_id' => $guest->unique_id,
                 'phone' => $guest->phone_number,
-                'card_type' => $guest->card_type,
+                'card_type' => $invitation->card_type_override ?: $guest->card_type,
                 'category' => $guest->category,
                 'table_number' => $guest->table_number,
                 'rsvp_status' => $invitation->rsvp_status,

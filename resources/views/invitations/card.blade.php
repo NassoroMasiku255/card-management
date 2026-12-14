@@ -5,7 +5,7 @@
     $accent = $event->card_accent_color ?: '#d4af37';
     $invitation = $invitation ?? $guest->invitation;
     $uploadedCardUrl = $invitation?->card_image_url;
-    $invitationCardType = $event->cardTypeForAmount((float) $guest->paid_amount);
+    $invitationCardType = $invitation?->cardType() ?? $event->cardTypeForAmount((float) $guest->paid_amount);
     $backUrl = $backUrl ?? route('events.invitations.index', $event);
 @endphp
 <!DOCTYPE html>

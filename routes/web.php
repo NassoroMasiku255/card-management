@@ -106,6 +106,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/invitations/export', [InvitationController::class, 'export'])->name('invitations.export');
         Route::get('/invitations/{guest}/card', [InvitationController::class, 'card'])->name('invitations.card');
         Route::post('/invitations/{invitation}/upload-card', [InvitationController::class, 'uploadCard'])->name('invitations.upload-card');
+        Route::post('/invitations/{invitation}/card-type', [InvitationController::class, 'updateCardType'])->name('invitations.card-type');
         Route::post('/invitations/{invitation}/send', [InvitationController::class, 'send'])->name('invitations.send');
         Route::post('/invitations/{invitation}/send-sms', [InvitationController::class, 'sendSms'])->name('invitations.send-sms');
         Route::post('/invitations/send-all', [InvitationController::class, 'sendAll'])->name('invitations.sendAll');

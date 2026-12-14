@@ -171,6 +171,8 @@
                 @php
                     $initials = collect(preg_split('/\s+/', trim($invitation->guest->full_name)))->filter()->take(2)->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))->implode('');
                     $paidCardType = $event->cardTypeForAmount((float) $invitation->guest->paid_amount);
+                    $cardType = $invitation->setRelation('event', $event)->cardType();
+                    $cardTypeMode = $invitation->card_type_override ?? 'auto';
                     $whatsappStatus = $invitation->latestInvitationMessage?->simple_status_label ?? match ($invitation->send_status) {
                         'sent' => 'Sent',
                         'delivered' => 'Delivered',
@@ -213,9 +215,16 @@
                                 @endif
                             </div>
                             <div class="min-w-0">
-                                <span class="badge {{ $paidCardType === 'double' ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700' }}">
-                                    {{ ucfirst($paidCardType) }}
-                                </span>
+                                <label class="sr-only" for="card-type-{{ $invitation->id }}">Card type for {{ $invitation->guest->full_name }}</label>
+                                <select id="card-type-{{ $invitation->id }}" class="card-type-select cursor-pointer rounded-full border-0 py-0.5 pl-2.5 pr-7 text-xs font-semibold focus:ring-2 focus:ring-brand-300 {{ $cardType === 'double' ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700' }}"
+                                    data-invitation-id="{{ $invitation->id }}"
+                                    data-url="{{ route('events.invitations.card-type', [$event, $invitation]) }}"
+                                    data-current="{{ $cardTypeMode }}"
+                                    title="Change card type">
+                                    <option value="auto" @selected($cardTypeMode === 'auto')>{{ ucfirst($paidCardType) }} (by payment)</option>
+                                    <option value="single" @selected($cardTypeMode === 'single')>Single</option>
+                                    <option value="double" @selected($cardTypeMode === 'double')>Double</option>
+                                </select>
                                 <div class="mt-1 whitespace-nowrap text-[11px] text-surface-400">Paid {{ number_format($invitation->guest->paid_amount) }} TZS</div>
                             </div>
                         </div>
@@ -251,6 +260,8 @@
                                 data-guest-name="{{ $invitation->guest->full_name }}"
                                 data-upload-url="{{ route('events.invitations.upload-card', [$event, $invitation]) }}"
                                 data-card-image-url="{{ $invitation->card_image_url }}"
+                                data-card-type-mode="{{ $cardTypeMode }}"
+                                data-paid-card-type="{{ $paidCardType }}"
                                 title="{{ $invitation->card_image_path ? 'Change uploaded card image' : 'Upload card image' }}">
                                 <i class="fas fa-cloud-arrow-up"></i>
                             </button>
@@ -323,6 +334,16 @@
                 <div id="uploadCardCurrentSection" class="hidden rounded-xl border border-surface-200 bg-surface-50 p-3 text-center">
                     <p class="text-xs font-medium uppercase tracking-wide text-surface-400 mb-2">Current Uploaded Card</p>
                     <img id="uploadCardCurrentImg" src="" alt="Current card" class="mx-auto max-h-48 rounded-lg border border-surface-200 object-contain shadow-sm">
+                </div>
+
+                <div>
+                    <label for="uploadCardTypeInput" class="block text-sm font-medium text-surface-700 mb-1">Card Type</label>
+                    <select name="card_type" id="uploadCardTypeInput" class="input-field">
+                        <option value="auto" id="uploadCardTypeAuto">By payment</option>
+                        <option value="single">Single (1 person)</option>
+                        <option value="double">Double (2 people)</option>
+                    </select>
+                    <p class="text-[11px] text-surface-400 mt-1">Printed on the card next to the QR code.</p>
                 </div>
 
                 <div>
@@ -667,6 +688,64 @@ function updateInvitationThumbnail(invitationId, url) {
     }
 }
 
+function capitalize(value) {
+    value = String(value || '');
+    return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+function updateCardTypeSelect(invitationId, invitation) {
+    if (!invitation?.card_type) return;
+
+    const select = document.querySelector(`.card-type-select[data-invitation-id="${invitationId}"]`);
+    if (select) {
+        select.value = invitation.card_type_mode;
+        select.dataset.current = invitation.card_type_mode;
+        const isDouble = invitation.card_type === 'double';
+        select.classList.toggle('bg-purple-100', isDouble);
+        select.classList.toggle('text-purple-700', isDouble);
+        select.classList.toggle('bg-blue-100', !isDouble);
+        select.classList.toggle('text-blue-700', !isDouble);
+    }
+
+    document.querySelectorAll(`.upload-card-btn[data-invitation-id="${invitationId}"]`).forEach(btn => {
+        btn.dataset.cardTypeMode = invitation.card_type_mode;
+    });
+}
+
+document.querySelector('tbody')?.addEventListener('change', async function (event) {
+    const select = event.target.closest('.card-type-select');
+    if (!select) return;
+
+    const invitationId = select.dataset.invitationId;
+    const body = new FormData();
+    body.append('card_type', select.value);
+    select.disabled = true;
+
+    try {
+        const response = await fetch(select.dataset.url, {
+            method: 'POST',
+            headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
+            body,
+        });
+        const data = await response.json();
+
+        if (response.ok && data.success) {
+            updateCardTypeSelect(invitationId, data.invitation);
+            updateInvitationThumbnail(invitationId, data.invitation.card_image_url || '');
+            showInvitationToast(data.message, 'success');
+            return;
+        }
+
+        select.value = select.dataset.current;
+        showInvitationToast(data.message || 'Could not change the card type.', 'warning');
+    } catch (err) {
+        select.value = select.dataset.current;
+        showInvitationToast('Network error while changing the card type.', 'warning');
+    } finally {
+        select.disabled = false;
+    }
+});
+
 function invitationStatusBadge(status) {
     const label = ({
         sent: 'Sent',
@@ -940,6 +1019,9 @@ function openUploadCardModal(button) {
         cardImageUrl: button.dataset.cardImageUrl || null,
     };
 
+    document.getElementById('uploadCardTypeAuto').textContent = 'By payment (' + capitalize(button.dataset.paidCardType || 'single') + ')';
+    document.getElementById('uploadCardTypeInput').value = button.dataset.cardTypeMode || 'auto';
+
     document.getElementById('uploadCardGuestName').textContent = activeUploadInvitation.guestName;
     document.getElementById('uploadCardForm').action = activeUploadInvitation.uploadUrl;
     document.getElementById('uploadCardFileInput').value = '';
@@ -1036,6 +1118,7 @@ document.getElementById('uploadCardForm')?.addEventListener('submit', async func
         if (response.ok && data.success) {
             const cardUrl = data.card_image_url || data.invitation?.card_image_url || '';
             updateInvitationThumbnail(invitationId, cardUrl);
+            updateCardTypeSelect(invitationId, data.invitation);
             uploadingCard = false;
             closeUploadCardModal();
             showInvitationToast('Card image uploaded for ' + guestName + '!', 'success');

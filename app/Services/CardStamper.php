@@ -23,9 +23,7 @@ class CardStamper
 {
     public function cardType(Invitation $invitation): string
     {
-        $invitation->loadMissing(['guest', 'event']);
-
-        return $invitation->event->cardTypeForAmount((float) $invitation->guest->paid_amount);
+        return $invitation->cardType();
     }
 
     public function stamp(Invitation $invitation): bool

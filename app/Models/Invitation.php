@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class Invitation extends Model
 {
     protected $fillable = [
-        'event_id', 'guest_id', 'qr_code_data', 'qr_code_path', 'card_image_path', 'card_original_path', 'card_stamped_type',
+        'event_id', 'guest_id', 'qr_code_data', 'qr_code_path', 'card_image_path', 'card_original_path', 'card_stamped_type', 'card_type_override',
         'send_status', 'sent_at', 'rsvp_status', 'rsvp_responded_at',
         'attendance_status', 'checked_in_at', 'whatsapp_message_id',
     ];
@@ -53,6 +53,20 @@ class Invitation extends Model
     public function latestSmsMessage(): HasOne
     {
         return $this->hasOne(SmsMessage::class)->latestOfMany('id');
+    }
+
+    public const CARD_TYPES = ['single', 'double'];
+
+    /** Card type printed on the card: the manual choice if set, otherwise by paid amount. */
+    public function cardType(): string
+    {
+        if (in_array($this->card_type_override, self::CARD_TYPES, true)) {
+            return $this->card_type_override;
+        }
+
+        $this->loadMissing(['guest', 'event']);
+
+        return $this->event->cardTypeForAmount((float) $this->guest->paid_amount);
     }
 
     public function getCardImageUrlAttribute(): ?string

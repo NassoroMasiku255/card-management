@@ -14,7 +14,7 @@ class PublicInvitationController extends Controller
 
         $event = $invitation->event;
         $guest = $invitation->guest;
-        $cardType = $event->cardTypeForAmount((float) $guest->paid_amount);
+        $cardType = $invitation->cardType();
         $daysRemaining = max(0, (int) now()->startOfDay()->diffInDays($event->event_date->startOfDay(), false));
         $publicUrl = route('invitation.public', $invitation->qr_code_data);
 

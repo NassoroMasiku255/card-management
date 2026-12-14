@@ -65,8 +65,10 @@ class InvitationController extends Controller
     public function uploadCard(Request $request, Event $event, Invitation $invitation)
     {
         $this->authorizeEvent($event);
+        abort_unless($invitation->event_id === $event->id, 404);
 
         $this->validateCardImage($request);
+        $request->validate(['card_type' => 'nullable|in:auto,single,double']);
 
         if (! $request->hasFile('card_image')) {
             if ($request->wantsJson()) {
@@ -77,6 +79,14 @@ class InvitationController extends Controller
             }
 
             return back()->with('error', 'Please select a valid image file.');
+        }
+
+        if ($request->filled('card_type')) {
+            $override = $request->input('card_type') === 'auto' ? null : $request->input('card_type');
+
+            if ($override !== $invitation->card_type_override) {
+                $invitation->update(['card_type_override' => $override]);
+            }
         }
 
         $this->storeCardImage($request, $event, $invitation);
@@ -97,14 +107,58 @@ class InvitationController extends Controller
                 'success' => true,
                 'message' => $message,
                 'card_image_url' => $invitation->card_image_url,
-                'invitation' => [
-                    'id' => $invitation->id,
-                    'card_image_url' => $invitation->card_image_url,
-                ],
+                'invitation' => $this->cardTypePayload($invitation),
             ]);
         }
 
         return back()->with('success', $message);
+    }
+
+    public function updateCardType(Request $request, Event $event, Invitation $invitation)
+    {
+        $this->authorizeEvent($event);
+        abort_unless($invitation->event_id === $event->id, 404);
+
+        $validated = $request->validate(['card_type' => 'required|in:auto,single,double']);
+        $override = $validated['card_type'] === 'auto' ? null : $validated['card_type'];
+
+        $invitation->setRelation('event', $event)->loadMissing('guest');
+        $before = $invitation->cardType();
+        $invitation->update(['card_type_override' => $override]);
+        $after = $invitation->cardType();
+
+        app(CardStamper::class)->restampIfTypeChanged($invitation);
+
+        if ($before !== $after) {
+            ActivityLog::create([
+                'event_id' => $event->id,
+                'user_id' => Auth::id(),
+                'action' => 'card_type_changed',
+                'description' => "Changed the card type for {$invitation->guest->full_name} from ".ucfirst($before).' to '.ucfirst($after).($override ? '.' : ' (by payment).'),
+            ]);
+        }
+
+        $message = "{$invitation->guest->full_name} now has a ".ucfirst($after).' card'.($override ? '.' : ' (set by payment).');
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => $message,
+                'invitation' => $this->cardTypePayload($invitation->refresh()),
+            ]);
+        }
+
+        return back()->with('success', $message);
+    }
+
+    private function cardTypePayload(Invitation $invitation): array
+    {
+        return [
+            'id' => $invitation->id,
+            'card_image_url' => $invitation->card_image_url,
+            'card_type' => $invitation->cardType(),
+            'card_type_mode' => $invitation->card_type_override ?? 'auto',
+        ];
     }
 
     public function pending(Event $event)

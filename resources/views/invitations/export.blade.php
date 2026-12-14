@@ -325,7 +325,7 @@
             @foreach($invitations as $invitation)
             @php
                 $guest = $invitation->guest;
-                $paidCardType = $event->cardTypeForAmount((float) $guest->paid_amount);
+                $paidCardType = $invitation->setRelation('event', $event)->cardType();
                 $qrCode = $invitation->qr_code_data ?: $guest->unique_id;
             @endphp
             <article class="guest-card">
