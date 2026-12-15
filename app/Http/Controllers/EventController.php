@@ -8,9 +8,17 @@ use App\Services\EventBudgetService;
 use App\Support\Uploads;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
 
 class EventController extends Controller
 {
+    private const CONTACT_RULES = [
+        'contact_1_name' => 'nullable|string|max:255',
+        'contact_1_phone' => ['nullable', 'string', 'max:30', 'regex:/^\+?[0-9 ()-]{7,}$/'],
+        'contact_2_name' => 'nullable|string|max:255',
+        'contact_2_phone' => ['nullable', 'string', 'max:30', 'regex:/^\+?[0-9 ()-]{7,}$/'],
+    ];
+
     public function __construct(private readonly EventBudgetService $budgetService) {}
 
     public function index()
@@ -63,9 +71,11 @@ class EventController extends Controller
             'payment_thank_you_enabled' => 'nullable|boolean',
             'estimated_guests' => 'nullable|integer|min:1|max:100000',
             'cover_image' => 'nullable|image|max:5120',
+            ...self::CONTACT_RULES,
         ]);
 
         $validated['event_time'] = $this->normalizeEventTime($validated['event_time'] ?? null);
+        $validated = $this->withoutContactsBeforeMigration($validated);
         $validated['user_id'] = Auth::id();
         $validated['status'] = 'active';
         // Thank-you messages stay off until an administrator turns them on.
@@ -180,9 +190,11 @@ class EventController extends Controller
             'estimated_guests' => 'nullable|integer|min:1|max:100000',
             'cover_image' => 'nullable|image|max:5120',
             'status' => 'nullable|in:draft,active,completed,cancelled',
+            ...self::CONTACT_RULES,
         ]);
 
         $validated['event_time'] = $this->normalizeEventTime($validated['event_time'] ?? null);
+        $validated = $this->withoutContactsBeforeMigration($validated);
 
         // Only an administrator can turn payment thank-you messages on or off.
         if (Auth::user()->isAdmin()) {
@@ -207,6 +219,14 @@ class EventController extends Controller
         $event->delete();
 
         return redirect()->route('events.index')->with('success', 'Event deleted successfully!');
+    }
+
+    /** Keeps event saves working if the contact-person migration has not run yet. */
+    private function withoutContactsBeforeMigration(array $validated): array
+    {
+        return Schema::hasColumn('events', 'contact_1_phone')
+            ? $validated
+            : array_diff_key($validated, self::CONTACT_RULES);
     }
 
     private function normalizeEventTime(?string $time): ?string

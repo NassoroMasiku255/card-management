@@ -312,6 +312,33 @@
             font-size: 12px;
             font-weight: 600;
         }
+        .contacts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+        .contact {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            border: 1px solid color-mix(in srgb, var(--invite-fg) 10%, transparent);
+            border-radius: 14px;
+            background: color-mix(in srgb, var(--invite-fg) 5%, var(--invite-bg));
+            padding: 12px 14px;
+        }
+        .contact-name { color: var(--invite-fg); font-size: 13px; font-weight: 700; line-height: 1.3; }
+        .contact-phone { margin-top: 2px; color: color-mix(in srgb, var(--invite-fg) 58%, transparent); font-size: 12px; }
+        .contact-actions { display: flex; flex: none; gap: 8px; }
+        .contact-actions a {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 36px;
+            height: 36px;
+            border-radius: 999px;
+            color: #fff;
+            font-size: 14px;
+            text-decoration: none;
+        }
+        .contact-call { background: var(--accent); }
+        .contact-whatsapp { background: #16a34a; }
         @media (max-width: 640px) {
             .invite-shell { padding: 10px 10px 28px; }
             .hero, .hero-content { min-height: 330px; }
@@ -321,6 +348,7 @@
             .guest-badge { display: inline-block; margin-top: 14px; }
             .two-column { grid-template-columns: 1fr; }
             .details-grid { grid-template-columns: 1fr 1fr; }
+            .contacts { grid-template-columns: 1fr; }
             .link-box { flex-direction: column; }
             .link-box button { padding: 9px 12px; }
         }
@@ -406,6 +434,27 @@
                     </a>
                 </div>
             </section>
+
+            @if($contacts = $event->contactPersons())
+            <section class="panel">
+                <h3 class="section-title">Need help?</h3>
+                <p class="section-subtitle">Contact us for any question about the event.</p>
+                <div class="contacts">
+                    @foreach($contacts as $contact)
+                    <div class="contact">
+                        <div class="min-w-0">
+                            <div class="contact-name">{{ $contact['name'] }}</div>
+                            <div class="contact-phone">{{ $contact['phone'] }}</div>
+                        </div>
+                        <div class="contact-actions">
+                            <a href="tel:{{ $contact['tel'] }}" class="contact-call" title="Call {{ $contact['name'] }}" aria-label="Call {{ $contact['name'] }}"><i class="fas fa-phone"></i></a>
+                            <a href="{{ $contact['whatsapp'] }}" target="_blank" rel="noopener" class="contact-whatsapp" title="WhatsApp {{ $contact['name'] }}" aria-label="WhatsApp {{ $contact['name'] }}"><i class="fab fa-whatsapp"></i></a>
+                        </div>
+                    </div>
+                    @endforeach
+                </div>
+            </section>
+            @endif
 
             <div class="two-column">
                 <section class="panel">

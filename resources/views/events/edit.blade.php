@@ -135,6 +135,8 @@
                 </div>
             </div>
 
+            @include('events.partials.contact-persons', ['event' => $event ?? null])
+
             <div class="rounded-xl border border-surface-200 bg-surface-50 p-4">
                 <h3 class="font-display text-sm font-bold text-surface-800 mb-1">Guest Planning</h3>
                 <p class="text-xs text-surface-400 mb-3">Used to calculate your budget cost per expected guest.</p>

@@ -37,7 +37,8 @@ class Event extends Model
         'hall', 'description', 'card_template', 'card_background_color',
         'card_text_color', 'card_accent_color', 'single_card_min_amount',
         'double_card_min_amount', 'payment_thank_you_enabled', 'estimated_guests',
-        'cover_image', 'status',
+        'cover_image', 'status', 'contact_1_name', 'contact_1_phone',
+        'contact_2_name', 'contact_2_phone',
     ];
 
     protected $casts = [
@@ -49,6 +50,36 @@ class Event extends Model
         'whatsapp_balance' => 'integer',
         'sms_balance' => 'integer',
     ];
+
+    /** @return list<array{name: string, phone: string, tel: string, whatsapp: string}> */
+    public function contactPersons(): array
+    {
+        $contacts = [];
+
+        foreach ([1, 2] as $n) {
+            $phone = trim((string) $this->{"contact_{$n}_phone"});
+            $digits = preg_replace('/[^0-9]/', '', $phone);
+
+            if ($digits === '') {
+                continue;
+            }
+
+            $international = match (true) {
+                str_starts_with($digits, '0') => '255'.substr($digits, 1),
+                str_starts_with($digits, '255') || str_starts_with($phone, '+') => $digits,
+                default => '255'.$digits,
+            };
+
+            $contacts[] = [
+                'name' => trim((string) $this->{"contact_{$n}_name"}) ?: 'Contact person',
+                'phone' => $phone,
+                'tel' => '+'.$international,
+                'whatsapp' => 'https://wa.me/'.$international,
+            ];
+        }
+
+        return $contacts;
+    }
 
     protected static function boot()
     {
