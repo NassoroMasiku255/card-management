@@ -15,8 +15,8 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Puts the guest's QR code and card type (SINGLE / DOUBLE) on the top-right
- * of an uploaded invitation card. The upload is kept in card_original_path;
+ * Puts the guest's QR code, card type (SINGLE / DOUBLE) and guest ID on the
+ * top-right of an uploaded invitation card. The upload is kept in card_original_path;
  * the stamped copy becomes card_image_path.
  */
 class CardStamper
@@ -43,7 +43,9 @@ class CardStamper
                 throw new RuntimeException('The card image could not be read.');
             }
 
-            $jpeg = $this->render($card, (string) $invitation->qr_code_data, $type);
+            $invitation->loadMissing('guest');
+            $guestId = (string) ($invitation->guest?->unique_id ?: $invitation->qr_code_data);
+            $jpeg = $this->render($card, (string) $invitation->qr_code_data, $type, $guestId);
             $path = 'invitation-cards/'.$invitation->event_id.'/stamped/'.$invitation->id.'-'.$type.'-'.Str::lower(Str::random(8)).'.jpg';
             Uploads::disk()->put($path, $jpeg);
         } catch (Throwable $e) {
@@ -72,7 +74,7 @@ class CardStamper
         }
     }
 
-    private function render(GdImage $card, string $code, string $type): string
+    private function render(GdImage $card, string $code, string $type, string $guestId): string
     {
         $width = imagesx($card);
         $height = imagesy($card);
@@ -91,17 +93,14 @@ class CardStamper
         $useTtf = function_exists('imagettftext') && is_file($font);
         $fontSize = max(9, $qrSize * 0.1);
 
-        if ($useTtf) {
-            $box = imagettfbbox($fontSize, 0, $font, $label);
-            $textWidth = abs($box[2] - $box[0]);
-            $textHeight = abs($box[7] - $box[1]);
-        } else {
-            $textWidth = imagefontwidth(5) * strlen($label);
-            $textHeight = imagefontheight(5);
-        }
+        [$textWidth, $textHeight] = $this->textSize($label, $fontSize, $font, $useTtf, 5);
+
+        $idFontSize = max(7, $qrSize * 0.065);
+        [$idWidth, $idHeight] = $guestId !== '' ? $this->textSize($guestId, $idFontSize, $font, $useTtf, 2) : [0, 0];
+        $idGap = $guestId !== '' ? (int) max(3, round($pad * 0.6)) : 0;
 
         $panelWidth = $qrSize + 2 * $pad;
-        $panelHeight = $qrSize + 3 * $pad + $textHeight;
+        $panelHeight = $qrSize + 3 * $pad + $textHeight + $idGap + $idHeight;
         $x = $width - $margin - $panelWidth;
         $y = $margin;
 
@@ -127,9 +126,31 @@ class CardStamper
             ? imagettftext($canvas, $fontSize, 0, $textX, $textTop + $textHeight, $color, $font, $label)
             : imagestring($canvas, 5, $textX, $textTop, $label, $color);
 
+        if ($guestId !== '') {
+            $idX = (int) round($x + ($panelWidth - $idWidth) / 2);
+            $idTop = $textTop + $textHeight + $idGap;
+            $gray = imagecolorallocate($canvas, 75, 85, 99);
+
+            $useTtf
+                ? imagettftext($canvas, $idFontSize, 0, $idX, $idTop + $idHeight, $gray, $font, $guestId)
+                : imagestring($canvas, 2, $idX, $idTop, $guestId, $gray);
+        }
+
         ob_start();
         imagejpeg($canvas, null, 90);
 
         return (string) ob_get_clean();
+    }
+
+    /** @return array{0: int, 1: int} */
+    private function textSize(string $text, float $size, string $font, bool $useTtf, int $builtinFont): array
+    {
+        if ($useTtf) {
+            $box = imagettfbbox($size, 0, $font, $text);
+
+            return [abs($box[2] - $box[0]), abs($box[7] - $box[1])];
+        }
+
+        return [imagefontwidth($builtinFont) * strlen($text), imagefontheight($builtinFont)];
     }
 }

@@ -52,6 +52,56 @@ class CardStampTest extends TestCase
         $this->assertLessThan(20, $bottomLeft['red']);
     }
 
+    public function test_stamp_adds_the_guest_id_under_the_card_type(): void
+    {
+        [$user, $event, , $invitation] = $this->makeInvitation(150000);
+
+        $this->actingAs($user)->post(
+            route('events.invitations.upload-card', [$event, $invitation]),
+            ['card_image' => UploadedFile::fake()->image('card.png', 600, 900)],
+            ['Accept' => 'application/json']
+        )->assertOk();
+
+        $stamped = imagecreatefromstring(Storage::disk('public')->get($invitation->refresh()->card_image_path));
+
+        // Below the QR code the white panel has two lines of text: DOUBLE and the guest ID.
+        $bands = 0;
+        $inked = false;
+        for ($y = 18 + 8 + 132 + 4; imagecolorat($stamped, 437, $y) >> 16 > 200; $y++) {
+            $rowInked = false;
+            for ($x = 440; $x < 578; $x++) {
+                if ((imagecolorat($stamped, $x, $y) >> 16) < 160) {
+                    $rowInked = true;
+                    break;
+                }
+            }
+            $bands += $rowInked && ! $inked ? 1 : 0;
+            $inked = $rowInked;
+        }
+        $this->assertSame(2, $bands);
+
+        // Nothing is added at the bottom-right.
+        $this->assertLessThan(20, imagecolorat($stamped, 600 - 40, 900 - 40) >> 16);
+    }
+
+    public function test_already_stamped_cards_can_be_stamped_again(): void
+    {
+        [$user, $event, , $invitation] = $this->makeInvitation(80000);
+
+        $this->actingAs($user)->post(
+            route('events.invitations.upload-card', [$event, $invitation]),
+            ['card_image' => UploadedFile::fake()->image('card.jpg', 600, 900)],
+            ['Accept' => 'application/json']
+        )->assertOk();
+        $oldStamp = $invitation->refresh()->card_image_path;
+
+        $this->artisan('cards:stamp')->expectsOutput('Stamped 0 card(s), failed 0.')->assertSuccessful();
+        $this->artisan('cards:stamp --all')->expectsOutput('Stamped 1 card(s), failed 0.')->assertSuccessful();
+        $this->assertNotSame($oldStamp, $invitation->refresh()->card_image_path);
+        Storage::disk('public')->assertMissing($oldStamp);
+        Storage::disk('public')->assertExists($invitation->card_original_path);
+    }
+
     public function test_card_is_restamped_when_payment_changes_the_card_type(): void
     {
         [$user, $event, $guest, $invitation] = $this->makeInvitation(80000);
