@@ -82,7 +82,7 @@
                                     <span class="text-xs text-surface-400">(You)</span>
                                     @endif
                                 </div>
-                                <div class="text-xs text-surface-400 truncate">{{ $user->email }}</div>
+                                <div class="text-xs text-surface-400 truncate">{{ collect([$user->phone_number, $user->email])->filter()->implode(' · ') }}</div>
                             </div>
                         </div>
                     </td>

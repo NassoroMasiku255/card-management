@@ -421,6 +421,51 @@ class WhatsAppService
     }
 
     /**
+     * Send the post-event thank-you template to an invited guest.
+     * Template name and language are selected from the synced WhatsApp templates list.
+     * Body parameters:
+     *   1. guest full name
+     *   2. event / team name
+     */
+    public function sendEventThankYou(
+        Guest $guest,
+        ?Invitation $invitation = null,
+        ?string $templateName = null,
+        ?string $templateLanguage = null
+    ): bool {
+        $event = $guest->event ?? $invitation?->event;
+
+        if (empty($guest->formatted_phone) || empty($templateName)) {
+            return false;
+        }
+
+        $language = $templateLanguage;
+
+        if (! $language) {
+            $dbTemplate = WhatsAppTemplate::where('name', $templateName)->first();
+            $language = $dbTemplate?->language ?: 'sw';
+        }
+
+        $bodyParameters = [
+            ['type' => 'text', 'text' => $guest->full_name],
+            ['type' => 'text', 'text' => $event?->name ?? ''],
+        ];
+
+        return $this->sendTemplateMessage(
+            phone: $guest->formatted_phone,
+            templateName: $templateName,
+            languageCode: $language,
+            imageUrl: null,
+            bodyParameters: $bodyParameters,
+            invitation: $invitation,
+            messageType: 'event_thank_you',
+            languagePolicy: $this->reminderLanguagePolicy,
+            guest: $guest,
+            event: $event,
+        );
+    }
+
+    /**
      * Generic sender: phone number, template name, language, header image
      * and body parameter values are all taken as request-time inputs
      * (backed by config for the Bearer token / API URL) rather than hardcoded.

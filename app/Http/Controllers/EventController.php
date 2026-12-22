@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ActivityLog;
 use App\Models\Event;
+use App\Services\CardStamper;
 use App\Services\EventBudgetService;
 use App\Support\Uploads;
 use Illuminate\Http\Request;
@@ -71,8 +72,12 @@ class EventController extends Controller
             'payment_thank_you_enabled' => 'nullable|boolean',
             'estimated_guests' => 'nullable|integer|min:1|max:100000',
             'cover_image' => 'nullable|image|max:5120',
+            'card_template_image' => Uploads::cardTemplateValidationRules(),
+            'stamp_guest_name' => 'nullable|boolean',
             ...self::CONTACT_RULES,
-        ]);
+        ], Uploads::cardTemplateValidationMessages('card_template_image'));
+
+        unset($validated['card_template_image']);
 
         $validated['event_time'] = $this->normalizeEventTime($validated['event_time'] ?? null);
         $validated = $this->withoutContactsBeforeMigration($validated);
@@ -80,9 +85,14 @@ class EventController extends Controller
         $validated['status'] = 'active';
         // Thank-you messages stay off until an administrator turns them on.
         $validated['payment_thank_you_enabled'] = false;
+        $validated['stamp_guest_name'] = $request->boolean('stamp_guest_name');
 
         if ($request->hasFile('cover_image')) {
             $validated['cover_image'] = Uploads::store($request->file('cover_image'), 'events/covers');
+        }
+
+        if ($request->hasFile('card_template_image')) {
+            $validated['card_template_path'] = Uploads::store($request->file('card_template_image'), 'events/card-templates');
         }
 
         $event = Event::create($validated);
@@ -189,9 +199,13 @@ class EventController extends Controller
             'payment_thank_you_enabled' => 'nullable|boolean',
             'estimated_guests' => 'nullable|integer|min:1|max:100000',
             'cover_image' => 'nullable|image|max:5120',
+            'card_template_image' => Uploads::cardTemplateValidationRules(),
+            'stamp_guest_name' => 'nullable|boolean',
             'status' => 'nullable|in:draft,active,completed,cancelled',
             ...self::CONTACT_RULES,
-        ]);
+        ], Uploads::cardTemplateValidationMessages('card_template_image'));
+
+        unset($validated['card_template_image']);
 
         $validated['event_time'] = $this->normalizeEventTime($validated['event_time'] ?? null);
         $validated = $this->withoutContactsBeforeMigration($validated);
@@ -203,14 +217,57 @@ class EventController extends Controller
             unset($validated['payment_thank_you_enabled']);
         }
 
+        if ($request->has('stamp_guest_name') || $request->has('stamp_guest_name_present')) {
+            $validated['stamp_guest_name'] = $request->boolean('stamp_guest_name');
+        } else {
+            unset($validated['stamp_guest_name']);
+        }
+
         if ($request->hasFile('cover_image')) {
             Uploads::delete($event->cover_image);
             $validated['cover_image'] = Uploads::store($request->file('cover_image'), 'events/covers');
         }
 
-        $event->update($validated);
+        $oldTemplates = [];
+        $templatesChanged = false;
 
-        return redirect()->route('events.show', $event)->with('success', 'Event updated successfully!');
+        if ($request->hasFile('card_template_image')) {
+            foreach (array_filter([$event->card_template_path, $event->single_card_template_path, $event->double_card_template_path]) as $existingTemplate) {
+                $oldTemplates[] = $existingTemplate;
+            }
+            $validated['card_template_path'] = Uploads::store($request->file('card_template_image'), "events/card-templates/{$event->id}");
+            $validated['single_card_template_path'] = null;
+            $validated['double_card_template_path'] = null;
+            $templatesChanged = true;
+        }
+
+        $beforeStampName = (bool) $event->stamp_guest_name;
+        $beforeSingleMin = $event->single_card_minimum;
+        $beforeDoubleMin = $event->double_card_minimum;
+
+        $event->update($validated);
+        $event->refresh();
+
+        $needsPropagation = $templatesChanged
+            || (bool) $event->stamp_guest_name !== $beforeStampName
+            || $event->single_card_minimum !== $beforeSingleMin
+            || $event->double_card_minimum !== $beforeDoubleMin;
+
+        $message = 'Event updated successfully!';
+
+        if ($needsPropagation && ($event->hasCardTemplates() || (bool) $event->stamp_guest_name !== $beforeStampName)) {
+            $result = app(CardStamper::class)->propagateEventTemplates($event);
+
+            if ($result['stamped'] > 0) {
+                $message .= " Updated cards for {$result['stamped']} qualifying guest(s).";
+            }
+        }
+
+        foreach ($oldTemplates as $oldTemplate) {
+            Uploads::delete($oldTemplate);
+        }
+
+        return redirect()->route('events.show', $event)->with('success', $message);
     }
 
     public function destroy(Event $event)

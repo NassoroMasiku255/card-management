@@ -23,7 +23,8 @@
         @endif
 
         <form method="POST" action="{{ route('events.update', $event) }}" enctype="multipart/form-data" class="space-y-7"
-            data-loading-text="Saving event changes..." data-loading-hint="Updating event details and cover image.">
+            data-loading-text="Saving event changes..." data-loading-hint="Updating event details and cover image."
+            onsubmit="return confirm('Save changes to {{ addslashes($event->name) }}?')">
             @csrf
             @method('PUT')
 
@@ -134,6 +135,8 @@
                     </div>
                 </div>
             </div>
+
+            @include('events.partials.card-templates', ['event' => $event ?? null])
 
             @include('events.partials.contact-persons', ['event' => $event ?? null])
 

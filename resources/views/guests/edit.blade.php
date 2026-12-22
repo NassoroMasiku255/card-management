@@ -14,7 +14,8 @@
 
     <div class="card-surface p-8">
         <form method="POST" action="{{ route('events.guests.update', [$event, $guest]) }}" class="space-y-6"
-            data-loading-text="Saving guest..." data-loading-hint="Updating the guest details.">
+            data-loading-text="Saving guest..." data-loading-hint="Updating the guest details."
+            onsubmit="return confirm('Save changes to {{ addslashes($guest->full_name) }}?')">
             @csrf @method('PUT')
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div class="md:col-span-2">
@@ -50,6 +51,22 @@
                 <label class="label-field">Notes</label>
                 <textarea name="notes" rows="2" class="input-field">{{ old('notes', $guest->notes) }}</textarea>
             </div>
+
+            @if(Auth::user()->canOverrideInvitationEligibility($event))
+            <div class="rounded-xl border border-surface-200 bg-surface-50 p-4">
+                <input type="hidden" name="invitation_eligible_override_present" value="1">
+                <label class="flex cursor-pointer items-start gap-2.5">
+                    <input type="checkbox" name="invitation_eligible_override" value="1"
+                        {{ old('invitation_eligible_override', $guest->invitation_eligible_override) ? 'checked' : '' }}
+                        class="mt-0.5 h-4 w-4 rounded border-surface-300 text-primary-600 focus:ring-primary-500">
+                    <span>
+                        <span class="block text-sm font-medium text-surface-800">Allow invitation without minimum payment</span>
+                        <span class="block text-xs text-surface-400">Marks this guest as eligible to receive an invitation even if they have not paid the event minimum ({{ number_format($event->single_card_minimum) }} TZS).</span>
+                    </span>
+                </label>
+            </div>
+            @endif
+
             <div class="flex justify-end">
                 <button type="submit" class="btn btn-primary px-8 py-3">
                     <i class="fas fa-floppy-disk"></i> Save Changes
@@ -191,7 +208,8 @@
             </button>
         </div>
         <form id="editPaymentForm" method="POST" action="" class="flex min-h-0 flex-col" data-ajax data-ajax-success="closeEditPaymentModal"
-            data-loading-text="Saving payment...">
+            data-loading-text="Saving payment..."
+            onsubmit="return confirm('Update this payment and recalculate the guest balance?')">
             @csrf @method('PUT')
             <div class="p-5 sm:p-6 space-y-4 overflow-y-auto">
                 <p class="text-sm text-surface-500">Correct a payment for <span class="font-semibold text-surface-900">{{ $guest->full_name }}</span>. Paid and balance are recalculated; no message is sent.</p>

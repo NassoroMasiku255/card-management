@@ -15,7 +15,7 @@
         <!-- Sidebar (desktop) -->
         <aside class="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 border-r border-surface-200 bg-white">
             <div class="flex items-center gap-2.5 px-6 h-16 border-b border-surface-100">
-                <img src="{{ asset('images/nialike-icon.png') }}?v=2" alt="NiaLike" class="h-10 w-10 shrink-0 object-contain">
+                <img src="{{ asset('images/nialike-icon.png') }}?v=3" alt="NiaLike" class="h-10 w-10 shrink-0 object-contain">
                 <div class="leading-tight">
                     <span class="font-display font-bold text-lg text-surface-900 tracking-tight">NiaLike</span>
                     <span class="block text-[9px] font-semibold uppercase tracking-[0.16em] text-surface-400">by Hamasika Technology</span>
@@ -57,17 +57,24 @@
                     class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-surface-600 hover:bg-surface-100 hover:text-surface-900 transition">
                     <i class="fas fa-plus w-4 text-center"></i> New Event
                 </a>
+                <a href="{{ route('profile.show') }}"
+                    class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition
+                    {{ request()->routeIs('profile.*') ? 'bg-primary-50 text-primary-700' : 'text-surface-600 hover:bg-surface-100 hover:text-surface-900' }}">
+                    <i class="fas fa-user-circle w-4 text-center"></i> My Profile
+                </a>
             </nav>
 
             <div class="px-3 pb-4 border-t border-surface-100 pt-4">
                 <div class="flex items-center gap-3 px-3 py-2 rounded-xl bg-surface-50">
-                    <div class="w-8 h-8 rounded-full bg-gold-100 text-gold-700 flex items-center justify-center text-xs font-bold shrink-0">
-                        {{ strtoupper(substr(Auth::user()->name ?? 'U', 0, 1)) }}
-                    </div>
-                    <div class="min-w-0 flex-1">
-                        <p class="text-xs font-semibold text-surface-800 truncate">{{ Auth::user()->name }}</p>
-                        <p class="text-[11px] text-surface-400 truncate">{{ Auth::user()->email }}</p>
-                    </div>
+                    <a href="{{ route('profile.show') }}" class="flex items-center gap-3 min-w-0 flex-1 hover:opacity-80 transition" title="My Profile">
+                        <div class="w-8 h-8 rounded-full bg-gold-100 text-gold-700 flex items-center justify-center text-xs font-bold shrink-0">
+                            {{ strtoupper(substr(Auth::user()->name ?? 'U', 0, 1)) }}
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <p class="text-xs font-semibold text-surface-800 truncate">{{ Auth::user()->name }}</p>
+                            <p class="text-[11px] text-surface-400 truncate">{{ Auth::user()->email ?: Auth::user()->phone_number }}</p>
+                        </div>
+                    </a>
                     <form method="POST" action="{{ route('logout') }}" data-loading-text="Logging out...">
                         @csrf
                         <button type="submit" class="text-surface-400 hover:text-red-600 transition" title="Log out">
@@ -83,7 +90,7 @@
         <header class="md:hidden sticky top-0 z-30 bg-white/95 border-b border-surface-200 backdrop-blur">
             <div class="flex items-center justify-between h-16 px-4 gap-3">
                 <a href="{{ route('dashboard') }}" class="flex items-center gap-2 min-w-0">
-                    <img src="{{ asset('images/nialike-icon.png') }}?v=2" alt="NiaLike" class="h-8 w-8 shrink-0 object-contain">
+                    <img src="{{ asset('images/nialike-icon.png') }}?v=3" alt="NiaLike" class="h-8 w-8 shrink-0 object-contain">
                     <div class="leading-tight min-w-0">
                         <span class="font-display font-bold text-surface-900">NiaLike</span>
                         <span class="block text-[8px] font-semibold uppercase tracking-[0.14em] text-surface-400 truncate">by Hamasika</span>
@@ -91,9 +98,9 @@
                 </a>
                 @auth
                 <div class="flex items-center gap-2 shrink-0">
-                    <div class="w-8 h-8 rounded-full bg-gold-100 text-gold-700 flex items-center justify-center text-xs font-bold" title="{{ Auth::user()->name }}">
+                    <a href="{{ route('profile.show') }}" class="w-8 h-8 rounded-full bg-gold-100 text-gold-700 flex items-center justify-center text-xs font-bold" title="My Profile ({{ Auth::user()->name }})">
                         {{ strtoupper(substr(Auth::user()->name ?? 'U', 0, 1)) }}
-                    </div>
+                    </a>
                     <form method="POST" action="{{ route('logout') }}" data-loading-text="Logging out...">
                         @csrf
                         <button type="submit" class="icon-action text-surface-400 hover:text-red-600" aria-label="Log out" title="Log out">

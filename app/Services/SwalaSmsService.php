@@ -93,6 +93,16 @@ class SwalaSmsService
 
     private function messageText(Guest $guest, Event $event, string $messageType, ?Invitation $invitation): string
     {
+        if ($messageType === 'event_thank_you') {
+            return "ASANTE KWA KUWA SEHEMU YA TUKIO LETU MAALUM!\n\n"
+                ."Mpendwa {$guest->full_name},\n\n"
+                ."Kwa niaba ya timu ya {$event->name}, tunapenda kukushukuru kwa dhati kwa kuwa sehemu ya tukio hili maalum. "
+                ."Uwepo wako, msaada, na ushiriki wako umefanya tukio hili kuwa la kukumbukwa, na tunakuthamini sana.\n\n"
+                ."Tunatumaini ulifurahia na kujenga kumbukumbu nzuri. "
+                ."Iwapo wewe, familia yako, au marafiki zako mtahitaji huduma zetu siku zijazo, tutafurahi kuwasaidia.\n\n"
+                ."Wasiliana Nasi:\n+255750960863\n+255679038385";
+        }
+
         if ($messageType === 'reminder') {
             $date = $event->event_date?->format('d/m/Y') ?? '';
             $amount = number_format((float) $guest->amount_contributed, 0);

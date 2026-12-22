@@ -14,8 +14,12 @@
             <input type="text" name="name" value="{{ old('name', $user->name ?? '') }}" required class="input-field" placeholder="User full name">
         </div>
         <div>
-            <label class="label-field">Email Address *</label>
-            <input type="email" name="email" value="{{ old('email', $user->email ?? '') }}" required class="input-field" placeholder="user@example.com">
+            <label class="label-field">Phone Number <span class="text-surface-400 font-normal">(07..., 255..., or +255...)</span></label>
+            <input type="tel" name="phone_number" value="{{ old('phone_number', $user->phone_number ?? '') }}" class="input-field" placeholder="0712345678 or +255712345678">
+        </div>
+        <div class="md:col-span-2">
+            <label class="label-field">Email Address <span class="text-surface-400 font-normal">(optional if phone number is provided)</span></label>
+            <input type="email" name="email" value="{{ old('email', $user->email ?? '') }}" class="input-field" placeholder="user@example.com">
         </div>
         <div>
             <label class="label-field">Password {{ isset($user) ? '(leave blank to keep current)' : '*' }}</label>

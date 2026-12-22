@@ -37,7 +37,8 @@ class Event extends Model
         'hall', 'description', 'card_template', 'card_background_color',
         'card_text_color', 'card_accent_color', 'single_card_min_amount',
         'double_card_min_amount', 'payment_thank_you_enabled', 'estimated_guests',
-        'cover_image', 'status', 'contact_1_name', 'contact_1_phone',
+        'cover_image', 'card_template_path', 'single_card_template_path', 'double_card_template_path',
+        'stamp_guest_name', 'status', 'contact_1_name', 'contact_1_phone',
         'contact_2_name', 'contact_2_phone',
     ];
 
@@ -46,6 +47,7 @@ class Event extends Model
         'single_card_min_amount' => 'decimal:2',
         'double_card_min_amount' => 'decimal:2',
         'payment_thank_you_enabled' => 'boolean',
+        'stamp_guest_name' => 'boolean',
         'estimated_guests' => 'integer',
         'whatsapp_balance' => 'integer',
         'sms_balance' => 'integer',
@@ -111,6 +113,38 @@ class Event extends Model
     public function getCoverImageUrlAttribute(): ?string
     {
         return Uploads::url($this->cover_image);
+    }
+
+    public function resolvedCardTemplatePath(): ?string
+    {
+        return $this->card_template_path
+            ?: $this->single_card_template_path
+            ?: $this->double_card_template_path;
+    }
+
+    public function getCardTemplateUrlAttribute(): ?string
+    {
+        return Uploads::url($this->resolvedCardTemplatePath());
+    }
+
+    public function getSingleCardTemplateUrlAttribute(): ?string
+    {
+        return Uploads::url($this->single_card_template_path);
+    }
+
+    public function getDoubleCardTemplateUrlAttribute(): ?string
+    {
+        return Uploads::url($this->double_card_template_path);
+    }
+
+    public function cardTemplatePathFor(string $type): ?string
+    {
+        return $this->resolvedCardTemplatePath();
+    }
+
+    public function hasCardTemplates(): bool
+    {
+        return (bool) $this->resolvedCardTemplatePath();
     }
 
     public function user(): BelongsTo
@@ -322,5 +356,24 @@ class Event extends Model
     public function paidAmountQualifiesForInvitation(float $paidAmount): bool
     {
         return $paidAmount > 0 && $paidAmount >= $this->single_card_minimum;
+    }
+
+    public function guestQualifiesForInvitation(Guest $guest): bool
+    {
+        return (bool) $guest->invitation_eligible_override
+            || $this->paidAmountQualifiesForInvitation((float) $guest->paid_amount);
+    }
+
+    public function applyInvitationEligibilityFilter($query): void
+    {
+        $minimum = $this->single_card_minimum;
+
+        $query->where(function ($eligible) use ($minimum) {
+            $eligible->where('invitation_eligible_override', true)
+                ->orWhere(function ($paid) use ($minimum) {
+                    $paid->where('paid_amount', '>', 0)
+                        ->where('paid_amount', '>=', $minimum);
+                });
+        });
     }
 }

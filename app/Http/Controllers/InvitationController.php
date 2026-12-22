@@ -62,13 +62,80 @@ class InvitationController extends Controller
         return view('invitations.card', compact('event', 'guest', 'invitation'));
     }
 
+    public function updateCardTemplates(Request $request, Event $event)
+    {
+        $this->authorizeEvent($event);
+
+        $request->validate([
+            'card_template_image' => Uploads::cardTemplateValidationRules(),
+            'stamp_guest_name' => 'nullable|boolean',
+        ], Uploads::cardTemplateValidationMessages('card_template_image'));
+
+        $updates = [];
+        $oldTemplates = [];
+
+        if ($request->hasFile('card_template_image')) {
+            foreach (array_filter([$event->card_template_path, $event->single_card_template_path, $event->double_card_template_path]) as $existingTemplate) {
+                $oldTemplates[] = $existingTemplate;
+            }
+            $updates['card_template_path'] = Uploads::store($request->file('card_template_image'), "events/card-templates/{$event->id}");
+            $updates['single_card_template_path'] = null;
+            $updates['double_card_template_path'] = null;
+        }
+
+        if ($request->has('stamp_guest_name') || $request->has('stamp_guest_name_present')) {
+            $updates['stamp_guest_name'] = $request->boolean('stamp_guest_name');
+        }
+
+        if ($updates !== []) {
+            $event->update($updates);
+            $event->refresh();
+        }
+
+        $result = app(CardStamper::class)->propagateEventTemplates($event);
+
+        foreach (array_unique($oldTemplates) as $oldTemplate) {
+            Uploads::delete($oldTemplate);
+        }
+
+        ActivityLog::create([
+            'event_id' => $event->id,
+            'user_id' => Auth::id(),
+            'action' => 'card_templates_updated',
+            'description' => "Updated event card template (stamp guest name: ".($event->stamp_guest_name ? 'yes' : 'no').") and stamped {$result['stamped']} eligible guest card(s).",
+        ]);
+
+        $message = $result['stamped'] > 0
+            ? "Card template saved and stamped for {$result['stamped']} eligible guest(s)."
+            : 'Card template settings saved.';
+
+        if ($result['failed'] > 0) {
+            $message .= " {$result['failed']} card(s) could not be stamped.";
+        }
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => $message,
+                'result' => $result,
+                'card_template_url' => $event->card_template_url,
+                'stamp_guest_name' => (bool) $event->stamp_guest_name,
+            ]);
+        }
+
+        return back()->with('success', $message);
+    }
+
     public function uploadCard(Request $request, Event $event, Invitation $invitation)
     {
         $this->authorizeEvent($event);
         abort_unless($invitation->event_id === $event->id, 404);
 
         $this->validateCardImage($request);
-        $request->validate(['card_type' => 'nullable|in:auto,single,double']);
+        $request->validate([
+            'card_type' => 'nullable|in:auto,single,double',
+            'stamp_guest_name' => 'nullable|boolean',
+        ]);
 
         if (! $request->hasFile('card_image')) {
             if ($request->wantsJson()) {
@@ -81,12 +148,25 @@ class InvitationController extends Controller
             return back()->with('error', 'Please select a valid image file.');
         }
 
+        $updates = [];
+
         if ($request->filled('card_type')) {
             $override = $request->input('card_type') === 'auto' ? null : $request->input('card_type');
 
             if ($override !== $invitation->card_type_override) {
-                $invitation->update(['card_type_override' => $override]);
+                $updates['card_type_override'] = $override;
             }
+        }
+
+        if ($request->has('stamp_guest_name')) {
+            $desiredName = $request->boolean('stamp_guest_name');
+            if ($desiredName !== $invitation->shouldStampGuestName()) {
+                $updates['stamp_guest_name'] = $desiredName;
+            }
+        }
+
+        if ($updates !== []) {
+            $invitation->update($updates);
         }
 
         $this->storeCardImage($request, $event, $invitation);
@@ -158,6 +238,7 @@ class InvitationController extends Controller
             'card_image_url' => $invitation->card_image_url,
             'card_type' => $invitation->cardType(),
             'card_type_mode' => $invitation->card_type_override ?? 'auto',
+            'stamp_guest_name' => $invitation->shouldStampGuestName(),
         ];
     }
 
@@ -199,6 +280,7 @@ class InvitationController extends Controller
         $request->validate([
             'template_name' => 'nullable|string|max:255',
             'template_language' => 'nullable|string|max:32',
+            'stamp_guest_name' => 'nullable|boolean',
         ]);
 
         if (! $event->hasMessageBalance(Event::CHANNEL_WHATSAPP)) {
@@ -206,7 +288,10 @@ class InvitationController extends Controller
         }
 
         $this->validateCardImage($request);
+        $this->applyStampGuestNameOption($request, $invitation);
         $this->storeCardImage($request, $event, $invitation);
+        app(CardStamper::class)->syncForInvitation($invitation);
+        $invitation->refresh();
 
         $templateName = $request->filled('template_name') ? $request->string('template_name')->toString() : null;
         $templateLanguage = $request->filled('template_language') ? $request->string('template_language')->toString() : null;
@@ -265,6 +350,9 @@ class InvitationController extends Controller
                 break;
             }
 
+            app(CardStamper::class)->syncForInvitation($invitation);
+            $invitation->refresh();
+
             if ($this->whatsapp->sendInvitation($invitation)) {
                 $sent++;
             } else {
@@ -301,6 +389,7 @@ class InvitationController extends Controller
         $request->validate([
             'template_name' => 'nullable|string|max:255',
             'template_language' => 'nullable|string|max:32',
+            'stamp_guest_name' => 'nullable|boolean',
         ]);
 
         if (! $event->hasMessageBalance(Event::CHANNEL_WHATSAPP)) {
@@ -308,7 +397,10 @@ class InvitationController extends Controller
         }
 
         $this->validateCardImage($request);
+        $this->applyStampGuestNameOption($request, $invitation);
         $this->storeCardImage($request, $event, $invitation);
+        app(CardStamper::class)->syncForInvitation($invitation);
+        $invitation->refresh();
 
         $invitation->update(['send_status' => 'pending']);
 
@@ -414,6 +506,9 @@ class InvitationController extends Controller
         if ($request->hasFile('card_image')) {
             $this->validateCardImage($request);
             $this->storeCardImage($request, $event, $invitation);
+            $invitation->refresh();
+        } elseif ($request->message_type === 'invitation') {
+            app(CardStamper::class)->syncForInvitation($invitation);
             $invitation->refresh();
         }
 
@@ -537,6 +632,7 @@ class InvitationController extends Controller
                 'send_status' => $invitation->send_status,
                 'sent_at' => optional($invitation->sent_at)->format('d/m H:i'),
                 'card_image_url' => $invitation->card_image_url,
+                'stamp_guest_name' => $invitation->shouldStampGuestName(),
                 'whatsapp_status' => $invitation->latestInvitationMessage ? [
                     'label' => $invitation->latestInvitationMessage->status_label,
                     'badge_class' => $invitation->latestInvitationMessage->status_badge_class,
@@ -551,8 +647,21 @@ class InvitationController extends Controller
     private function validateCardImage(Request $request): void
     {
         $request->validate([
-            'card_image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
-        ]);
+            'card_image' => Uploads::cardImageValidationRules(),
+        ], Uploads::cardImageValidationMessages('card_image'));
+    }
+
+    private function applyStampGuestNameOption(Request $request, Invitation $invitation): void
+    {
+        if (! $request->has('stamp_guest_name')) {
+            return;
+        }
+
+        $desired = $request->boolean('stamp_guest_name');
+
+        if ($desired !== $invitation->shouldStampGuestName()) {
+            $invitation->update(['stamp_guest_name' => $desired]);
+        }
     }
 
     private function storeCardImage(Request $request, Event $event, Invitation $invitation): void
@@ -639,13 +748,12 @@ class InvitationController extends Controller
 
     private function qualifiesForInvitation(Guest $guest, Event $event): bool
     {
-        return $event->paidAmountQualifiesForInvitation((float) $guest->paid_amount);
+        return $event->guestQualifiesForInvitation($guest);
     }
 
     private function applyInvitationEligibility($query, Event $event): void
     {
-        $query->where('paid_amount', '>', 0)
-            ->where('paid_amount', '>=', $event->single_card_minimum);
+        $event->applyInvitationEligibilityFilter($query);
     }
 
     private function ineligibleInvitationResponse(Request $request, Guest $guest)

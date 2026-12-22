@@ -17,7 +17,7 @@
 
     <div class="relative max-w-md w-full">
         <div class="text-center mb-8">
-            <img src="{{ asset('images/nialike-logo.png') }}?v=2" alt="NiaLike by Hamasika Technology" class="mx-auto h-20 w-auto sm:h-24">
+            <img src="{{ asset('images/nialike-logo.png') }}?v=3" alt="NiaLike by Hamasika Technology" class="mx-auto h-20 w-auto sm:h-24">
             <p class="text-surface-500 mt-4 text-sm">Create your event workspace</p>
         </div>
 
@@ -44,8 +44,14 @@
                 </div>
 
                 <div>
-                    <label class="label-field">Email Address</label>
-                    <input type="email" name="email" value="{{ old('email') }}" required
+                    <label class="label-field">Phone Number *</label>
+                    <input type="tel" name="phone_number" value="{{ old('phone_number') }}" required
+                        class="input-field" placeholder="0712345678, 255712345678, or +255712345678">
+                </div>
+
+                <div>
+                    <label class="label-field">Email Address <span class="text-surface-400 font-normal">(optional)</span></label>
+                    <input type="email" name="email" value="{{ old('email') }}"
                         class="input-field" placeholder="you@example.com">
                 </div>
 

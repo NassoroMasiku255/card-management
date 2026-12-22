@@ -13,13 +13,14 @@ class Guest extends Model
 {
     protected $fillable = [
         'event_id', 'unique_id', 'full_name', 'phone_number',
-        'amount_contributed', 'paid_amount', 'last_payment_at', 'card_type',
+        'amount_contributed', 'paid_amount', 'invitation_eligible_override', 'last_payment_at', 'card_type',
         'email', 'table_number', 'category', 'notes',
     ];
 
     protected $casts = [
         'amount_contributed' => 'decimal:2',
         'paid_amount' => 'decimal:2',
+        'invitation_eligible_override' => 'boolean',
         'last_payment_at' => 'datetime',
     ];
 
@@ -34,8 +35,36 @@ class Guest extends Model
         });
 
         static::updated(function (Guest $guest) {
-            if ($guest->wasChanged('paid_amount') && $guest->invitation?->card_original_path) {
-                app(CardStamper::class)->restampIfTypeChanged($guest->invitation);
+            if ($guest->wasChanged(['paid_amount', 'invitation_eligible_override'])) {
+                $guest->loadMissing(['event', 'invitation']);
+
+                if ($guest->event && $guest->event->guestQualifiesForInvitation($guest)) {
+                    $invitation = $guest->invitation ?? Invitation::firstOrCreate(
+                        ['event_id' => $guest->event_id, 'guest_id' => $guest->id],
+                        ['qr_code_data' => $guest->unique_id],
+                    );
+
+                    $invitation->setRelation('guest', $guest)->setRelation('event', $guest->event);
+                    app(CardStamper::class)->syncForInvitation($invitation);
+                } elseif ($guest->invitation?->card_original_path) {
+                    $guest->invitation->setRelation('guest', $guest)->setRelation('event', $guest->event);
+                    app(CardStamper::class)->restampIfTypeChanged($guest->invitation);
+                }
+            }
+
+            if ($guest->wasChanged('full_name')) {
+                $guest->loadMissing(['event', 'invitation']);
+
+                if ($guest->invitation) {
+                    $guest->invitation->setRelation('guest', $guest)->setRelation('event', $guest->event);
+
+                    if ($guest->invitation->shouldStampGuestName()) {
+                        $stamper = app(CardStamper::class);
+                        if ($stamper->sourcePath($guest->invitation)) {
+                            $stamper->stamp($guest->invitation);
+                        }
+                    }
+                }
             }
         });
     }

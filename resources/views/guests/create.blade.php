@@ -67,6 +67,20 @@
                 <textarea name="notes" rows="2" class="input-field">{{ old('notes') }}</textarea>
             </div>
 
+            @if(Auth::user()->canOverrideInvitationEligibility($event))
+            <div class="rounded-xl border border-surface-200 bg-surface-50 p-4">
+                <label class="flex cursor-pointer items-start gap-2.5">
+                    <input type="checkbox" name="invitation_eligible_override" value="1"
+                        {{ old('invitation_eligible_override') ? 'checked' : '' }}
+                        class="mt-0.5 h-4 w-4 rounded border-surface-300 text-primary-600 focus:ring-primary-500">
+                    <span>
+                        <span class="block text-sm font-medium text-surface-800">Allow invitation without minimum payment</span>
+                        <span class="block text-xs text-surface-400">Marks this guest as eligible to receive an invitation even if they have not paid the event minimum ({{ number_format($event->single_card_minimum) }} TZS).</span>
+                    </span>
+                </label>
+            </div>
+            @endif
+
             <div class="flex justify-end">
                 <button type="submit" class="btn btn-primary px-8 py-3">
                     <i class="fas fa-plus"></i> Add Guest

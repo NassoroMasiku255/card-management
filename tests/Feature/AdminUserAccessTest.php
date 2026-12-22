@@ -198,6 +198,7 @@ class AdminUserAccessTest extends TestCase
     {
         $this->post(route('register'), [
             'name' => 'New User',
+            'phone_number' => '0712000999',
             'email' => 'new-user@example.com',
             'password' => 'password123',
             'password_confirmation' => 'password123',

@@ -17,7 +17,7 @@
 
     <div class="relative max-w-md w-full">
         <div class="text-center mb-8">
-            <img src="{{ asset('images/nialike-logo.png') }}?v=2" alt="NiaLike by Hamasika Technology" class="mx-auto h-20 w-auto sm:h-24">
+            <img src="{{ asset('images/nialike-logo.png') }}?v=3" alt="NiaLike by Hamasika Technology" class="mx-auto h-20 w-auto sm:h-24">
             <p class="text-surface-500 mt-4 text-sm">Event invitations &amp; guest management</p>
         </div>
 
@@ -34,9 +34,9 @@
                 data-loading-text="Signing in..." data-loading-hint="Checking your credentials.">
                 @csrf
                 <div>
-                    <label class="label-field">Email Address</label>
-                    <input type="email" name="email" value="{{ old('email') }}" required autofocus
-                        class="input-field" placeholder="you@example.com">
+                    <label class="label-field">Email or Phone Number</label>
+                    <input type="text" name="email" value="{{ old('email') }}" required autofocus autocomplete="username"
+                        class="input-field" placeholder="you@example.com or 0712345678">
                 </div>
 
                 <div>

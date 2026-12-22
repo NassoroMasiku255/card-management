@@ -13,16 +13,21 @@ class MobileAuthController extends Controller
     public function login(Request $request)
     {
         $credentials = $request->validate([
-            'email' => 'required|email',
+            'email' => 'nullable|string|max:255|required_without_all:phone_number,login',
+            'phone_number' => 'nullable|string|max:30|required_without_all:email,login',
+            'login' => 'nullable|string|max:255|required_without_all:email,phone_number',
             'password' => 'required|string',
             'device_name' => 'nullable|string|max:100',
         ]);
 
-        $user = User::where('email', $credentials['email'])->first();
+        $identifier = (string) ($credentials['login'] ?? $credentials['email'] ?? $credentials['phone_number'] ?? '');
+        $errorKey = isset($credentials['login']) ? 'login' : (isset($credentials['phone_number']) && ! isset($credentials['email']) ? 'phone_number' : 'email');
+
+        $user = User::findForLogin($identifier);
 
         if (! $user || ! Hash::check($credentials['password'], $user->password)) {
             throw ValidationException::withMessages([
-                'email' => 'The email or password is incorrect.',
+                $errorKey => 'The email/phone number or password is incorrect.',
             ]);
         }
 
@@ -52,6 +57,7 @@ class MobileAuthController extends Controller
             'id' => $user->id,
             'name' => $user->name,
             'email' => $user->email,
+            'phone_number' => $user->phone_number,
             'is_admin' => $user->isAdmin(),
         ];
     }

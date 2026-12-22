@@ -6,6 +6,7 @@
         'report' => ['Report', 'fas fa-chart-pie', route('events.report', $event)],
         'messages' => ['Messages', 'fas fa-tower-broadcast', route('events.messages.report', $event)],
         'budget' => ['Budget', 'fas fa-calculator', route('events.budget.index', $event)],
+        'closing' => ['Close Event', 'fas fa-flag-checkered', route('events.closing.index', $event)],
     ];
     $activeSection = $active ?? null;
 @endphp

@@ -78,6 +78,66 @@
     </div>
 </div>
 
+<!-- Event Card Template & Stamping -->
+<div class="card-surface mb-5 overflow-hidden">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-surface-100 px-4 py-3.5 sm:px-5">
+        <div>
+            <h2 class="text-sm font-semibold text-surface-900">Event Card Template &amp; Stamping</h2>
+            <p class="mt-0.5 text-xs text-surface-500">Upload one card template — the system stamps each eligible guest's QR code, card type (SINGLE / DOUBLE), and guest ID automatically.</p>
+        </div>
+        <div class="flex items-center gap-1.5 text-xs">
+            <span class="badge bg-amber-100 text-amber-800">
+                Max {{ \App\Support\Uploads::MAX_CARD_TEMPLATE_KB }} KB
+            </span>
+            <span class="badge {{ $event->hasCardTemplates() ? 'bg-green-100 text-green-700' : 'bg-surface-100 text-surface-500' }}">
+                Template: {{ $event->hasCardTemplates() ? 'Ready' : 'Not set' }}
+            </span>
+        </div>
+    </div>
+    <form method="POST" action="{{ route('events.invitations.card-templates', $event) }}" enctype="multipart/form-data"
+        class="p-4 sm:px-5 space-y-4" data-loading-text="Updating card template..." data-loading-hint="Stamping guest-specific cards for eligible guests."
+        onsubmit="return confirm('Save card template settings and propagate stamped cards to all eligible guests?')">
+        @csrf
+        <input type="hidden" name="stamp_guest_name_present" value="1">
+        <div class="rounded-xl border border-surface-200 bg-surface-50 p-3">
+            <div class="flex items-start gap-3">
+                @if($event->card_template_url)
+                <a href="{{ $event->card_template_url }}" target="_blank" class="shrink-0">
+                    <img src="{{ $event->card_template_url }}" alt="Event card template" class="h-16 w-12 rounded-lg border border-surface-200 bg-white object-cover shadow-xs">
+                </a>
+                @else
+                <div class="flex h-16 w-12 shrink-0 items-center justify-center rounded-lg border border-dashed border-surface-300 bg-white text-surface-300">
+                    <i class="fas fa-image"></i>
+                </div>
+                @endif
+                <div class="min-w-0 flex-1">
+                    <label for="eventCardTemplateImage" class="block text-xs font-semibold text-surface-800">Event Card Template (JPG, PNG, WEBP — Max {{ \App\Support\Uploads::MAX_CARD_TEMPLATE_KB }} KB)</label>
+                    <p class="mt-0.5 text-[11px] text-surface-400">Used for both Single and Double guests — the stamped QR block indicates SINGLE or DOUBLE automatically. File must not exceed {{ \App\Support\Uploads::MAX_CARD_TEMPLATE_KB }} KB.</p>
+                    <input type="file" name="card_template_image" id="eventCardTemplateImage" accept="image/jpeg,image/png,image/webp"
+                        data-max-kb="{{ \App\Support\Uploads::MAX_CARD_TEMPLATE_KB }}"
+                        onchange="if (this.files[0] && this.files[0].size > {{ \App\Support\Uploads::MAX_CARD_TEMPLATE_KB }} * 1024) { alert('Card template must not exceed {{ \App\Support\Uploads::MAX_CARD_TEMPLATE_KB }} KB. Selected file is ' + Math.ceil(this.files[0].size / 1024) + ' KB.'); this.value = ''; }"
+                        class="mt-2 block w-full text-xs text-surface-500 file:mr-2.5 file:rounded-lg file:border-0 file:bg-primary-50 file:px-2.5 file:py-1.5 file:text-xs file:font-medium file:text-primary-700 hover:file:bg-primary-100">
+                </div>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <label class="flex cursor-pointer items-center gap-2.5 text-sm text-surface-700">
+                <input type="checkbox" name="stamp_guest_name" value="1"
+                    {{ $event->stamp_guest_name ? 'checked' : '' }}
+                    class="h-4 w-4 rounded border-surface-300 text-primary-600 focus:ring-primary-500">
+                <span>
+                    <span class="font-medium text-surface-800">Stamp guest name on card</span>
+                    <span class="hidden sm:inline text-xs text-surface-400"> — include each guest's name alongside the QR code &amp; guest ID</span>
+                </span>
+            </label>
+            <button type="submit" class="btn btn-primary btn-sm">
+                <i class="fas fa-wand-magic-sparkles"></i> Save &amp; Propagate Cards
+            </button>
+        </div>
+    </form>
+</div>
+
 <div class="card-surface mb-5 overflow-hidden">
     <div class="flex flex-wrap items-center justify-between gap-2 px-4 pt-4 sm:px-5">
         <div>
@@ -262,6 +322,7 @@
                                 data-card-image-url="{{ $invitation->card_image_url }}"
                                 data-card-type-mode="{{ $cardTypeMode }}"
                                 data-paid-card-type="{{ $paidCardType }}"
+                                data-stamp-guest-name="{{ $invitation->shouldStampGuestName() ? '1' : '0' }}"
                                 title="{{ $invitation->card_image_path ? 'Change uploaded card image' : 'Upload card image' }}">
                                 <i class="fas fa-cloud-arrow-up"></i>
                             </button>
@@ -286,6 +347,7 @@
                                 data-action-url="{{ $waMode === 'send' ? route('events.invitations.send', [$event, $invitation]) : route('events.invitations.resend', [$event, $invitation]) }}"
                                 data-resend-url="{{ route('events.invitations.resend', [$event, $invitation]) }}"
                                 data-card-image-url="{{ $invitation->card_image_url }}"
+                                data-stamp-guest-name="{{ $invitation->shouldStampGuestName() ? '1' : '0' }}"
                                 data-public-url="{{ route('invitation.public', $invitation->qr_code_data) }}"
                                 title="{{ ['send' => 'Send WhatsApp invitation', 'retry' => 'Retry WhatsApp invitation', 'resend' => 'Resend WhatsApp invitation'][$waMode] }}">
                                 <span class="relative inline-flex"><i class="fab fa-whatsapp text-lg"></i>@if($waMode !== 'send')<i class="fas fa-rotate-right absolute -bottom-1 -right-2 rounded-full bg-white text-[9px]"></i>@endif</span>
@@ -346,6 +408,15 @@
                     <p class="text-[11px] text-surface-400 mt-1">Printed on the card next to the QR code.</p>
                 </div>
 
+                <div class="rounded-lg border border-surface-200 bg-surface-50 px-3 py-2.5">
+                    <input type="hidden" name="stamp_guest_name" value="0">
+                    <label class="flex cursor-pointer items-center gap-2.5 text-sm text-surface-700">
+                        <input type="checkbox" name="stamp_guest_name" id="uploadCardStampNameInput" value="1"
+                            class="h-4 w-4 rounded border-surface-300 text-primary-600 focus:ring-primary-500">
+                        <span class="font-medium text-surface-800">Stamp guest name on card</span>
+                    </label>
+                </div>
+
                 <div>
                     <label for="uploadCardFileInput" class="block text-sm font-medium text-surface-700 mb-1">
                         Select Card Image (JPG, PNG, WEBP)
@@ -353,7 +424,7 @@
                     <input type="file" name="card_image" id="uploadCardFileInput" accept="image/jpeg,image/png,image/webp" required
                         class="block w-full text-sm text-surface-500 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:text-sm file:font-medium file:text-brand-700 hover:file:bg-brand-100">
                     <p class="text-[11px] text-surface-400 mt-1">
-                        Max size: 5 MB. If a card is already uploaded, uploading a new one will override it.
+                        Max size: {{ \App\Support\Uploads::MAX_CARD_IMAGE_MB }} MB. If a card is already uploaded, uploading a new one will override it.
                     </p>
                 </div>
 
@@ -483,8 +554,17 @@
                         <input type="file" name="card_image" id="invitationCardInput" accept="image/jpeg,image/png,image/webp"
                             class="block w-full text-sm text-surface-500 file:mr-3 file:rounded-lg file:border-0 file:bg-green-50 file:px-3 file:py-2 file:text-sm file:font-medium file:text-green-700 hover:file:bg-green-100">
                         <p class="text-[11px] text-surface-400 mt-1" id="invitationCardInputHelp">
-                            JPG, PNG or WEBP up to 5 MB.
+                            JPG, PNG or WEBP up to {{ \App\Support\Uploads::MAX_CARD_IMAGE_MB }} MB.
                         </p>
+                    </div>
+
+                    <div class="rounded-lg border border-surface-200 bg-surface-50 px-3 py-2.5">
+                        <input type="hidden" name="stamp_guest_name" value="0">
+                        <label class="flex cursor-pointer items-center gap-2.5 text-sm text-surface-700">
+                            <input type="checkbox" name="stamp_guest_name" id="invitationStampNameInput" value="1"
+                                class="h-4 w-4 rounded border-surface-300 text-primary-600 focus:ring-primary-500">
+                            <span class="font-medium text-surface-800">Stamp guest name on card</span>
+                        </label>
                     </div>
 
                     <div class="rounded-xl border border-surface-200 bg-surface-50 p-3">
@@ -675,14 +755,14 @@ function updateInvitationThumbnail(invitationId, url) {
             if (alreadyUploadedNotice) alreadyUploadedNotice.classList.remove('hidden');
             if (notUploadedNotice) notUploadedNotice.classList.add('hidden');
             if (cardInputLabel) cardInputLabel.textContent = 'Replace / Override Card Image (optional)';
-            if (cardInputHelp) cardInputHelp.textContent = 'JPG, PNG or WEBP up to 5 MB. Uploading a new image will override the current card for this guest.';
+            if (cardInputHelp) cardInputHelp.textContent = 'JPG, PNG or WEBP up to {{ \App\Support\Uploads::MAX_CARD_IMAGE_MB }} MB. Uploading a new image will override the current card for this guest.';
             setInvitationImage(url, 'Uploaded guest card (Ready to send)');
         } else {
             if (currentLink) currentLink.classList.add('hidden');
             if (alreadyUploadedNotice) alreadyUploadedNotice.classList.add('hidden');
             if (notUploadedNotice) notUploadedNotice.classList.remove('hidden');
             if (cardInputLabel) cardInputLabel.textContent = 'Upload Invitation Card Image';
-            if (cardInputHelp) cardInputHelp.textContent = 'JPG, PNG or WEBP up to 5 MB. Please upload a card image for this guest.';
+            if (cardInputHelp) cardInputHelp.textContent = 'JPG, PNG or WEBP up to {{ \App\Support\Uploads::MAX_CARD_IMAGE_MB }} MB. Please upload a card image for this guest.';
             setInvitationImage(invitationPreviewData.coverImageUrl, 'Event cover fallback (No guest card uploaded)');
         }
     }
@@ -709,12 +789,26 @@ function updateCardTypeSelect(invitationId, invitation) {
 
     document.querySelectorAll(`.upload-card-btn[data-invitation-id="${invitationId}"]`).forEach(btn => {
         btn.dataset.cardTypeMode = invitation.card_type_mode;
+        if (typeof invitation.stamp_guest_name === 'boolean') {
+            btn.dataset.stampGuestName = invitation.stamp_guest_name ? '1' : '0';
+        }
     });
+    if (typeof invitation.stamp_guest_name === 'boolean') {
+        document.querySelectorAll(`.prepare-invitation-btn[data-invitation-id="${invitationId}"]`).forEach(btn => {
+            btn.dataset.stampGuestName = invitation.stamp_guest_name ? '1' : '0';
+        });
+    }
 }
 
 document.querySelector('tbody')?.addEventListener('change', async function (event) {
     const select = event.target.closest('.card-type-select');
     if (!select) return;
+
+    const chosenLabel = select.options[select.selectedIndex]?.text || select.value;
+    if (!confirm('Update card type to "' + chosenLabel + '" and re-stamp this guest\'s card?')) {
+        select.value = select.dataset.current;
+        return;
+    }
 
     const invitationId = select.dataset.invitationId;
     const body = new FormData();
@@ -784,6 +878,13 @@ function updateInvitationRow(invitationId, data) {
 
     if (data.invitation?.card_image_url) {
         updateInvitationThumbnail(invitationId, data.invitation.card_image_url);
+    }
+
+    if (typeof data.invitation?.stamp_guest_name === 'boolean') {
+        const flag = data.invitation.stamp_guest_name ? '1' : '0';
+        actionCell.querySelectorAll('.upload-card-btn, .prepare-invitation-btn').forEach(btn => {
+            btn.dataset.stampGuestName = flag;
+        });
     }
 }
 
@@ -971,6 +1072,10 @@ function openInvitationModal(button) {
     document.getElementById('invitationGuestName').textContent = activeInvitation.guestName;
     document.getElementById('invitationGuestPhone').textContent = activeInvitation.phone || 'No phone';
     document.getElementById('invitationGuestId').textContent = activeInvitation.guestUniqueId;
+    const invitationStampNameInput = document.getElementById('invitationStampNameInput');
+    if (invitationStampNameInput) {
+        invitationStampNameInput.checked = button.dataset.stampGuestName === '1';
+    }
     updateInvitationMessagePreview();
 
     const currentLink = document.getElementById('invitationCurrentCardLink');
@@ -987,14 +1092,14 @@ function openInvitationModal(button) {
         if (alreadyUploadedNotice) alreadyUploadedNotice.classList.remove('hidden');
         if (notUploadedNotice) notUploadedNotice.classList.add('hidden');
         if (cardInputLabel) cardInputLabel.textContent = 'Replace / Override Card Image (optional)';
-        if (cardInputHelp) cardInputHelp.textContent = 'JPG, PNG or WEBP up to 5 MB. Uploading a new image will override the current card for this guest.';
+        if (cardInputHelp) cardInputHelp.textContent = 'JPG, PNG or WEBP up to {{ \App\Support\Uploads::MAX_CARD_IMAGE_MB }} MB. Uploading a new image will override the current card for this guest.';
         setInvitationImage(activeInvitation.cardImageUrl, 'Uploaded guest card (Ready to send)');
     } else {
         if (currentLink) currentLink.classList.add('hidden');
         if (alreadyUploadedNotice) alreadyUploadedNotice.classList.add('hidden');
         if (notUploadedNotice) notUploadedNotice.classList.remove('hidden');
         if (cardInputLabel) cardInputLabel.textContent = 'Upload Invitation Card Image';
-        if (cardInputHelp) cardInputHelp.textContent = 'JPG, PNG or WEBP up to 5 MB. Please upload a card image for this guest.';
+        if (cardInputHelp) cardInputHelp.textContent = 'JPG, PNG or WEBP up to {{ \App\Support\Uploads::MAX_CARD_IMAGE_MB }} MB. Please upload a card image for this guest.';
         setInvitationImage(invitationPreviewData.coverImageUrl, 'Event cover fallback (No guest card uploaded)');
     }
 
@@ -1021,6 +1126,10 @@ function openUploadCardModal(button) {
 
     document.getElementById('uploadCardTypeAuto').textContent = 'By payment (' + capitalize(button.dataset.paidCardType || 'single') + ')';
     document.getElementById('uploadCardTypeInput').value = button.dataset.cardTypeMode || 'auto';
+    const uploadStampNameInput = document.getElementById('uploadCardStampNameInput');
+    if (uploadStampNameInput) {
+        uploadStampNameInput.checked = button.dataset.stampGuestName === '1';
+    }
 
     document.getElementById('uploadCardGuestName').textContent = activeUploadInvitation.guestName;
     document.getElementById('uploadCardForm').action = activeUploadInvitation.uploadUrl;

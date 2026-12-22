@@ -5,6 +5,7 @@ use App\Http\Controllers\AdminWhatsAppTemplateController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EventBudgetController;
+use App\Http\Controllers\EventClosingController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\EventPaymentMethodController;
 use App\Http\Controllers\EventMessageBalanceController;
@@ -13,6 +14,7 @@ use App\Http\Controllers\EventReportController;
 use App\Http\Controllers\GuestController;
 use App\Http\Controllers\GuestPaymentController;
 use App\Http\Controllers\InvitationController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PublicInvitationController;
 use App\Http\Controllers\ScannerController;
 use App\Http\Controllers\WebhookLogController;
@@ -48,6 +50,12 @@ Route::match(['get', 'post'], '/webhook/whatsapp', WhatsAppWebhookController::cl
 // Authenticated routes
 Route::middleware('auth')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+    // User profile & account security
+    Route::get('/profile', [ProfileController::class, 'show'])->name('profile.show');
+    Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
+    Route::post('/profile/logout-devices', [ProfileController::class, 'logoutDevices'])->name('profile.logout-devices');
 
     // Admin user and event access management
     Route::prefix('admin/users')->name('admin.users.')->group(function () {
@@ -95,6 +103,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/guests/export', [GuestController::class, 'export'])->name('guests.export');
         Route::get('/guests/{guest}/edit', [GuestController::class, 'edit'])->name('guests.edit');
         Route::put('/guests/{guest}', [GuestController::class, 'update'])->name('guests.update');
+        Route::patch('/guests/{guest}/invitation-eligibility', [GuestController::class, 'toggleInvitationEligibility'])->name('guests.invitation-eligibility');
         Route::delete('/guests/{guest}', [GuestController::class, 'destroy'])->name('guests.destroy');
         Route::post('/guests/{guest}/payments', [GuestPaymentController::class, 'store'])->name('guests.payments.store');
         Route::put('/guests/{guest}/payments/{payment}', [GuestPaymentController::class, 'update'])->name('guests.payments.update');
@@ -102,6 +111,7 @@ Route::middleware('auth')->group(function () {
 
         // Invitations
         Route::get('/invitations', [InvitationController::class, 'index'])->name('invitations.index');
+        Route::post('/invitations/card-templates', [InvitationController::class, 'updateCardTemplates'])->name('invitations.card-templates');
         Route::get('/invitations/pending', [InvitationController::class, 'pending'])->name('invitations.pending');
         Route::get('/invitations/export', [InvitationController::class, 'export'])->name('invitations.export');
         Route::get('/invitations/{guest}/card', [InvitationController::class, 'card'])->name('invitations.card');
@@ -112,6 +122,14 @@ Route::middleware('auth')->group(function () {
         Route::post('/invitations/send-all', [InvitationController::class, 'sendAll'])->name('invitations.sendAll');
         Route::post('/invitations/{invitation}/resend', [InvitationController::class, 'resend'])->name('invitations.resend');
         Route::post('/guests/{guest}/send-message', [InvitationController::class, 'sendMessage'])->name('guests.send-message');
+
+        // Event closing & post-event thank-you
+        Route::get('/closing', [EventClosingController::class, 'index'])->name('closing.index');
+        Route::post('/closing/thank-you/{guest}/whatsapp', [EventClosingController::class, 'sendWhatsApp'])->name('closing.thank-you.whatsapp');
+        Route::post('/closing/thank-you/{guest}/sms', [EventClosingController::class, 'sendSms'])->name('closing.thank-you.sms');
+        Route::post('/closing/thank-you/send-all', [EventClosingController::class, 'sendAll'])->name('closing.thank-you.send-all');
+        Route::post('/close', [EventClosingController::class, 'close'])->name('close');
+        Route::post('/reopen', [EventClosingController::class, 'reopen'])->name('reopen');
 
         // Scanner
         Route::get('/scanner', [ScannerController::class, 'index'])->name('scanner.index');

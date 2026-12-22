@@ -168,6 +168,9 @@ class GuestController extends Controller
 
         $validated['event_id'] = $event->id;
         $validated['card_type'] = $event->cardTypeForAmount((float) ($validated['amount_contributed'] ?? 0));
+        if ($request->user()->canOverrideInvitationEligibility($event)) {
+            $validated['invitation_eligible_override'] = $request->boolean('invitation_eligible_override');
+        }
         $guest = Guest::create($validated);
 
         Invitation::create([
@@ -212,9 +215,53 @@ class GuestController extends Controller
         ]);
 
         $validated['card_type'] = $event->cardTypeForAmount((float) ($validated['amount_contributed'] ?? 0));
+        if ($request->user()->canOverrideInvitationEligibility($event) && ($request->has('invitation_eligible_override') || $request->has('invitation_eligible_override_present'))) {
+            $validated['invitation_eligible_override'] = $request->boolean('invitation_eligible_override');
+        }
         $guest->update($validated);
 
         return redirect()->route('events.guests.index', $event)->with('success', 'Guest updated successfully!');
+    }
+
+    public function toggleInvitationEligibility(Request $request, Event $event, Guest $guest)
+    {
+        $this->authorizeEvent($event);
+        $this->ensureGuestBelongsToEvent($event, $guest);
+        abort_unless(
+            $request->user()->canOverrideInvitationEligibility($event),
+            403,
+            'Only an administrator or the event owner can override invitation eligibility.'
+        );
+
+        $enabled = $request->has('invitation_eligible_override')
+            ? $request->boolean('invitation_eligible_override')
+            : ! (bool) $guest->invitation_eligible_override;
+
+        $guest->update(['invitation_eligible_override' => $enabled]);
+
+        ActivityLog::create([
+            'event_id' => $event->id,
+            'user_id' => Auth::id(),
+            'action' => 'guest_invitation_eligibility_updated',
+            'description' => $enabled
+                ? "Marked '{$guest->full_name}' as manually eligible for an invitation."
+                : "Removed manual invitation eligibility override for '{$guest->full_name}'.",
+        ]);
+
+        $message = $enabled
+            ? "{$guest->full_name} can now receive an invitation even without meeting the minimum payment."
+            : "Removed manual invitation eligibility for {$guest->full_name}.";
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => $message,
+                'invitation_eligible_override' => (bool) $guest->invitation_eligible_override,
+                'qualifies' => $event->guestQualifiesForInvitation($guest),
+            ]);
+        }
+
+        return back()->with('success', $message);
     }
 
     public function destroy(Event $event, Guest $guest)

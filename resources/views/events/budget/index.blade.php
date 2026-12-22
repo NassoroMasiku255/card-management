@@ -182,7 +182,8 @@
     <div class="card-surface p-5 sm:p-6">
         <h3 class="text-sm font-semibold text-surface-900">Guest planning</h3>
         <p class="mt-0.5 text-xs text-surface-500">Approximate attendance</p>
-        <form method="POST" action="{{ route('events.budget.estimated-guests', $event) }}" class="mt-4" data-ajax>
+        <form method="POST" action="{{ route('events.budget.estimated-guests', $event) }}" class="mt-4" data-ajax
+            onsubmit="return confirm('Update the expected number of guests for this event?')">
             @csrf
             @method('PUT')
             <label class="label-field">Expected number of guests</label>
@@ -339,7 +340,8 @@
             <button type="button" onclick="closeBudgetModal()" class="icon-action text-surface-400 hover:text-surface-700" aria-label="Close"><i class="fas fa-xmark"></i></button>
         </div>
 
-        <form id="budgetForm" method="POST" action="{{ route('events.budget.store', $event) }}" data-ajax data-ajax-success="closeBudgetModal" class="space-y-5 p-5 sm:p-6">
+        <form id="budgetForm" method="POST" action="{{ route('events.budget.store', $event) }}" data-ajax data-ajax-success="closeBudgetModal" class="space-y-5 p-5 sm:p-6"
+            onsubmit="const m = document.getElementById('budgetMethod'); return (!m || m.disabled) ? true : confirm('Save changes to this budget service?');">
             @csrf
             <input type="hidden" name="_method" id="budgetMethod" value="PUT" disabled>
 

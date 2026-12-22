@@ -6,6 +6,7 @@
 @php
     $canSendWhatsApp = auth()->user()->canSendOnEvent($event, \App\Models\Event::CHANNEL_WHATSAPP);
     $canSendSms = auth()->user()->canSendOnEvent($event, \App\Models\Event::CHANNEL_SMS);
+    $canOverrideInvitationEligibility = auth()->user()->canOverrideInvitationEligibility($event);
     $accent = $event->card_accent_color ?: '#e11d48';
 @endphp
 
@@ -245,6 +246,9 @@
                             </div>
                             <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
                                 <span class="badge {{ $guest->payment_status_badge_class }}">{{ $guest->payment_status_label }}</span>
+                                @if($guest->invitation_eligible_override)
+                                <span class="badge bg-emerald-100 text-emerald-700" title="Manually approved to receive an invitation">Manual Invite</span>
+                                @endif
                                 @if($guest->balance > 0)
                                 <span class="text-[10px] font-medium text-red-500">Bal. {{ number_format($guest->balance) }}</span>
                                 @elseif($guest->balance < 0)
@@ -307,6 +311,19 @@
                                 class="icon-action text-blue-600 hover:bg-blue-50 hover:text-blue-700" title="Send normal SMS">
                                 <i class="fas fa-inbox"></i>
                             </button>
+                            @endif
+                            @if($canOverrideInvitationEligibility)
+                            <form method="POST" action="{{ route('events.guests.invitation-eligibility', [$event, $guest]) }}" data-ajax
+                                data-loading-text="Updating invitation eligibility..." data-loading-hint="Updating guest invitation access."
+                                onsubmit="return confirm('{{ $guest->invitation_eligible_override ? 'Remove manual invitation eligibility for ' . addslashes($guest->full_name) . '?' : 'Mark ' . addslashes($guest->full_name) . ' as eligible to receive an invitation even without minimum payment?' }}')">
+                                @csrf @method('PATCH')
+                                <input type="hidden" name="invitation_eligible_override" value="{{ $guest->invitation_eligible_override ? 0 : 1 }}">
+                                <button type="submit"
+                                    class="icon-action {{ $guest->invitation_eligible_override ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'text-surface-500 hover:bg-emerald-50 hover:text-emerald-700' }}"
+                                    title="{{ $guest->invitation_eligible_override ? 'Remove Manual Invitation Override' : 'Mark Eligible for Invitation (Override)' }}">
+                                    <i class="fas {{ $guest->invitation_eligible_override ? 'fa-envelope-circle-check' : 'fa-envelope-open-text' }}"></i>
+                                </button>
+                            </form>
                             @endif
                             <a href="{{ route('events.guests.edit', [$event, $guest]) }}" class="icon-action text-blue-600 hover:bg-blue-50 hover:text-blue-700" title="Edit">
                                 <i class="fas fa-pen"></i>

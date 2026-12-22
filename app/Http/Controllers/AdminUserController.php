@@ -35,9 +35,16 @@ class AdminUserController extends Controller
     {
         $this->authorizeAdmin();
 
+        $trimmedEmail = trim((string) $request->input('email'));
+        $request->merge([
+            'phone_number' => User::normalizePhone($request->input('phone_number')),
+            'email' => $trimmedEmail === '' ? null : mb_strtolower($trimmedEmail),
+        ]);
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'email' => 'required|string|email|max:255|unique:users,email',
+            'phone_number' => 'nullable|required_without:email|string|min:9|max:30|unique:users,phone_number',
+            'email' => 'nullable|required_without:phone_number|string|email|max:255|unique:users,email',
             'password' => 'required|string|min:8|confirmed',
             'events' => 'nullable|array',
             'events.*' => 'integer|exists:events,id',
@@ -49,7 +56,8 @@ class AdminUserController extends Controller
 
         $user = User::create([
             'name' => $validated['name'],
-            'email' => $validated['email'],
+            'email' => $validated['email'] ?? null,
+            'phone_number' => $validated['phone_number'] ?? null,
             'password' => $validated['password'],
         ]);
 
@@ -74,9 +82,16 @@ class AdminUserController extends Controller
     {
         $this->authorizeAdmin();
 
+        $trimmedEmail = trim((string) $request->input('email'));
+        $request->merge([
+            'phone_number' => User::normalizePhone($request->input('phone_number')),
+            'email' => $trimmedEmail === '' ? null : mb_strtolower($trimmedEmail),
+        ]);
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'email' => 'required|string|email|max:255|unique:users,email,'.$user->id,
+            'phone_number' => 'nullable|required_without:email|string|min:9|max:30|unique:users,phone_number,'.$user->id,
+            'email' => 'nullable|required_without:phone_number|string|email|max:255|unique:users,email,'.$user->id,
             'password' => 'nullable|string|min:8|confirmed',
             'events' => 'nullable|array',
             'events.*' => 'integer|exists:events,id',
@@ -88,7 +103,8 @@ class AdminUserController extends Controller
 
         $updateData = [
             'name' => $validated['name'],
-            'email' => $validated['email'],
+            'email' => $validated['email'] ?? null,
+            'phone_number' => $validated['phone_number'] ?? null,
             ...(! empty($validated['password']) ? ['password' => $validated['password']] : []),
         ];
 

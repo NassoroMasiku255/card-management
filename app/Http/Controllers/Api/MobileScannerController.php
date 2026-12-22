@@ -202,7 +202,7 @@ class MobileScannerController extends Controller
             'paid_amount' => $paid,
             'pledged_amount' => $pledged,
             'balance' => max(0, $pledged - $paid),
-            'qualifies' => $event->paidAmountQualifiesForInvitation($paid),
+            'qualifies' => $event->guestQualifiesForInvitation($guest),
             'rsvp_status' => $invitation->rsvp_status,
             'attendance_status' => $invitation->attendance_status,
             'checked_in_at' => $invitation->checked_in_at?->toIso8601String(),

@@ -131,6 +131,8 @@
                 </div>
             </div>
 
+            @include('events.partials.card-templates', ['event' => $event ?? null])
+
             @include('events.partials.contact-persons', ['event' => $event ?? null])
 
             <div class="rounded-xl border border-surface-200 bg-surface-50 p-4">

@@ -29,7 +29,11 @@ class CopyUploads extends Command
         $target = Uploads::disk();
 
         $paths = Event::whereNotNull('cover_image')->pluck('cover_image')
+            ->merge(Event::whereNotNull('card_template_path')->pluck('card_template_path'))
+            ->merge(Event::whereNotNull('single_card_template_path')->pluck('single_card_template_path'))
+            ->merge(Event::whereNotNull('double_card_template_path')->pluck('double_card_template_path'))
             ->merge(Invitation::whereNotNull('card_image_path')->pluck('card_image_path'))
+            ->merge(Invitation::whereNotNull('card_original_path')->pluck('card_original_path'))
             ->filter()
             ->unique();
 
