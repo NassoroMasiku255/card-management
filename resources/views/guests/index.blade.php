@@ -315,7 +315,10 @@
                             @if($canOverrideInvitationEligibility)
                             <form method="POST" action="{{ route('events.guests.invitation-eligibility', [$event, $guest]) }}" data-ajax
                                 data-loading-text="Updating invitation eligibility..." data-loading-hint="Updating guest invitation access."
-                                onsubmit="return confirm('{{ $guest->invitation_eligible_override ? 'Remove manual invitation eligibility for ' . addslashes($guest->full_name) . '?' : 'Mark ' . addslashes($guest->full_name) . ' as eligible to receive an invitation even without minimum payment?' }}')">
+                                data-confirm="{{ $guest->invitation_eligible_override ? 'Remove manual invitation eligibility for ' . $guest->full_name . '?' : 'Mark ' . $guest->full_name . ' as eligible to receive an invitation even without minimum payment?' }}"
+                                data-confirm-title="{{ $guest->invitation_eligible_override ? 'Remove Manual Eligibility' : 'Mark Eligible for Invitation' }}"
+                                data-confirm-button="{{ $guest->invitation_eligible_override ? 'Remove Override' : 'Mark Eligible' }}"
+                                data-confirm-variant="{{ $guest->invitation_eligible_override ? 'warning' : 'primary' }}">
                                 @csrf @method('PATCH')
                                 <input type="hidden" name="invitation_eligible_override" value="{{ $guest->invitation_eligible_override ? 0 : 1 }}">
                                 <button type="submit"
@@ -330,7 +333,10 @@
                             </a>
                             <form method="POST" action="{{ route('events.guests.destroy', [$event, $guest]) }}" data-ajax
                                 data-loading-text="Removing guest..." data-loading-hint="Updating the guest list."
-                                onsubmit="return confirm('Remove this guest?')">
+                                data-confirm="Remove {{ $guest->full_name }} from the guest list? This action cannot be undone."
+                                data-confirm-title="Remove Guest"
+                                data-confirm-button="Remove"
+                                data-confirm-variant="danger">
                                 @csrf @method('DELETE')
                                 <button type="submit" class="icon-action is-danger text-red-500 hover:bg-red-50 hover:text-red-700" title="Remove">
                                     <i class="fas fa-trash"></i>

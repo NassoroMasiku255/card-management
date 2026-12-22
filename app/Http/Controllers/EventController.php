@@ -22,8 +22,10 @@ class EventController extends Controller
 
     public function __construct(private readonly EventBudgetService $budgetService) {}
 
-    public function index()
+    public function index(Request $request)
     {
+        Event::autoCloseExpired();
+
         $user = Auth::user();
 
         $events = ($user->isAdmin() ? Event::query()->with('user') : $user->events())
@@ -41,10 +43,20 @@ class EventController extends Controller
             ])
             ->withSum('guests as total_pledged', 'amount_contributed')
             ->withSum('guests as total_paid', 'paid_amount')
+            ->orderBy('events.event_date')
             ->latest('events.created_at')
             ->get();
 
-        return view('events.index', compact('events'));
+        $allowedFilters = ['active', 'closed', 'past', 'draft', 'cancelled', 'all'];
+        $initialFilter = in_array($request->query('status'), $allowedFilters, true)
+            ? (string) $request->query('status')
+            : 'active';
+
+        $owners = $user->isAdmin()
+            ? $events->pluck('user')->filter()->unique('id')->sortBy('name')->values()
+            : collect();
+
+        return view('events.index', compact('events', 'initialFilter', 'owners'));
     }
 
     public function create()

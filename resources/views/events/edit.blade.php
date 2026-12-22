@@ -24,7 +24,10 @@
 
         <form method="POST" action="{{ route('events.update', $event) }}" enctype="multipart/form-data" class="space-y-7"
             data-loading-text="Saving event changes..." data-loading-hint="Updating event details and cover image."
-            onsubmit="return confirm('Save changes to {{ addslashes($event->name) }}?')">
+            data-confirm="Save changes to {{ $event->name }}?"
+            data-confirm-title="Save Event Changes"
+            data-confirm-button="Save Changes"
+            data-confirm-variant="primary">
             @csrf
             @method('PUT')
 
@@ -196,7 +199,10 @@
 
         <form id="delete-event-form" method="POST" action="{{ route('events.destroy', $event) }}"
             data-loading-text="Deleting event..." data-loading-hint="Removing the event, its guests and invitations."
-            onsubmit="return confirm('Are you sure you want to delete this event? All guests and invitations will be lost.')" class="hidden">
+            data-confirm="Are you sure you want to delete this event? All guests and invitations will be permanently lost."
+            data-confirm-title="Delete Event"
+            data-confirm-button="Delete Event"
+            data-confirm-variant="danger" class="hidden">
             @csrf
             @method('DELETE')
         </form>

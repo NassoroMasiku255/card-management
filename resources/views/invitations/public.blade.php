@@ -522,7 +522,11 @@
                 document.execCommand('copy');
             }
 
-            window.alert('Invitation link copied.');
+            const toast = document.createElement('div');
+            toast.textContent = 'Invitation link copied.';
+            toast.className = 'fixed bottom-6 left-1/2 -translate-x-1/2 z-50 rounded-xl bg-surface-900 px-4 py-2.5 text-xs font-medium text-white shadow-xl';
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 2200);
         }
 
         loadScriptWithFallback([

@@ -200,6 +200,27 @@
     </nav>
     @endauth
 
+    <!-- Global confirmation & notice modal -->
+    <div id="appDialogModal" class="fixed inset-0 z-[9998] hidden items-center justify-center bg-surface-900/50 p-4 backdrop-blur-[3px] transition-opacity" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="appDialogTitle">
+        <div id="appDialogCard" class="w-full max-w-md scale-95 overflow-hidden rounded-2xl border border-surface-200/80 bg-white opacity-0 shadow-2xl transition-all duration-150">
+            <div class="p-6">
+                <div class="flex items-start gap-4">
+                    <div id="appDialogIconWrap" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-600">
+                        <i id="appDialogIcon" class="fas fa-circle-question text-lg"></i>
+                    </div>
+                    <div class="min-w-0 flex-1 pt-0.5">
+                        <h3 id="appDialogTitle" class="text-base font-semibold text-surface-900">Confirm Action</h3>
+                        <p id="appDialogMessage" class="mt-1.5 text-sm leading-relaxed text-surface-600"></p>
+                    </div>
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-end gap-2.5 border-t border-surface-100 bg-surface-50/70 px-6 py-3.5">
+                <button type="button" id="appDialogCancel" class="btn btn-secondary btn-sm">Cancel</button>
+                <button type="button" id="appDialogConfirm" class="btn btn-primary btn-sm">Confirm</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Global action loader -->
     <div id="actionLoader" class="fixed inset-0 z-[9999] hidden items-center justify-center bg-surface-900/40 p-4 backdrop-blur-[2px]" aria-hidden="true" role="status" aria-live="polite">
         <div class="w-full max-w-xs rounded-2xl bg-white px-6 py-7 text-center shadow-2xl">
@@ -277,6 +298,145 @@
                     button.innerHTML = original;
                 };
             };
+
+            // Global custom confirmation & notice modal
+            const dialogModal = document.getElementById('appDialogModal');
+            const dialogCard = document.getElementById('appDialogCard');
+            const dialogIconWrap = document.getElementById('appDialogIconWrap');
+            const dialogIcon = document.getElementById('appDialogIcon');
+            const dialogTitle = document.getElementById('appDialogTitle');
+            const dialogMessage = document.getElementById('appDialogMessage');
+            const dialogCancel = document.getElementById('appDialogCancel');
+            const dialogConfirm = document.getElementById('appDialogConfirm');
+            let dialogResolver = null;
+
+            const DIALOG_STYLES = {
+                danger: {
+                    wrap: 'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600',
+                    icon: 'fas fa-triangle-exclamation text-lg',
+                    button: 'btn btn-sm bg-red-600 text-white hover:bg-red-700 focus:ring-2 focus:ring-red-500/30',
+                },
+                warning: {
+                    wrap: 'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600',
+                    icon: 'fas fa-circle-exclamation text-lg',
+                    button: 'btn btn-sm bg-amber-600 text-white hover:bg-amber-700 focus:ring-2 focus:ring-amber-500/30',
+                },
+                primary: {
+                    wrap: 'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-600',
+                    icon: 'fas fa-circle-check text-lg',
+                    button: 'btn btn-primary btn-sm',
+                },
+                info: {
+                    wrap: 'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600',
+                    icon: 'fas fa-circle-info text-lg',
+                    button: 'btn btn-primary btn-sm',
+                },
+            };
+
+            function closeAppDialog(result) {
+                if (!dialogModal || !dialogCard) return;
+                dialogCard.classList.add('scale-95', 'opacity-0');
+                dialogCard.classList.remove('scale-100', 'opacity-100');
+                setTimeout(() => {
+                    dialogModal.classList.add('hidden');
+                    dialogModal.classList.remove('flex');
+                    dialogModal.setAttribute('aria-hidden', 'true');
+                }, 120);
+                if (dialogResolver) {
+                    const resolve = dialogResolver;
+                    dialogResolver = null;
+                    resolve(result);
+                }
+            }
+
+            function openAppDialog(options) {
+                if (!dialogModal || !dialogCard) {
+                    return Promise.resolve(true);
+                }
+
+                const opts = typeof options === 'string' ? { message: options } : (options || {});
+                const isAlert = Boolean(opts.alertOnly);
+                const variant = DIALOG_STYLES[opts.variant] ? opts.variant : (isAlert ? 'info' : 'primary');
+                const style = DIALOG_STYLES[variant];
+
+                dialogIconWrap.className = style.wrap;
+                dialogIcon.className = opts.icon || style.icon;
+                dialogTitle.textContent = opts.title || (isAlert ? 'Notice' : 'Confirm Action');
+                dialogMessage.textContent = opts.message || '';
+                dialogConfirm.className = style.button;
+                dialogConfirm.textContent = opts.confirmText || (isAlert ? 'OK' : 'Confirm');
+                dialogCancel.textContent = opts.cancelText || 'Cancel';
+                dialogCancel.classList.toggle('hidden', isAlert);
+
+                dialogModal.classList.remove('hidden');
+                dialogModal.classList.add('flex');
+                dialogModal.setAttribute('aria-hidden', 'false');
+
+                requestAnimationFrame(() => {
+                    dialogCard.classList.remove('scale-95', 'opacity-0');
+                    dialogCard.classList.add('scale-100', 'opacity-100');
+                    dialogConfirm.focus();
+                });
+
+                return new Promise((resolve) => {
+                    dialogResolver = resolve;
+                });
+            }
+
+            window.appConfirm = function (options) {
+                const opts = typeof options === 'string' ? { message: options } : (options || {});
+                return openAppDialog({ ...opts, alertOnly: false });
+            };
+
+            window.appAlert = function (options) {
+                const opts = typeof options === 'string' ? { message: options } : (options || {});
+                return openAppDialog({ ...opts, alertOnly: true });
+            };
+
+            dialogConfirm?.addEventListener('click', () => closeAppDialog(true));
+            dialogCancel?.addEventListener('click', () => closeAppDialog(false));
+            dialogModal?.addEventListener('click', (event) => {
+                if (event.target === dialogModal) {
+                    closeAppDialog(false);
+                }
+            });
+            document.addEventListener('keydown', (event) => {
+                if (event.key === 'Escape' && dialogResolver) {
+                    event.preventDefault();
+                    closeAppDialog(false);
+                }
+            });
+
+            // Intercept any form carrying data-confirm in capture phase (before AJAX or loader listeners).
+            document.addEventListener('submit', function (event) {
+                const form = event.target;
+                if (!(form instanceof HTMLFormElement)) return;
+                const message = form.dataset.confirm;
+                if (!message || form.dataset.confirmBypass === '1') return;
+
+                if (typeof form.checkValidity === 'function' && !form.checkValidity()) {
+                    return;
+                }
+
+                event.preventDefault();
+                event.stopImmediatePropagation();
+
+                window.appConfirm({
+                    title: form.dataset.confirmTitle || 'Confirm Action',
+                    message: message,
+                    confirmText: form.dataset.confirmButton || 'Confirm',
+                    variant: form.dataset.confirmVariant || 'primary',
+                }).then((confirmed) => {
+                    if (!confirmed) return;
+                    form.dataset.confirmBypass = '1';
+                    if (typeof form.requestSubmit === 'function') {
+                        form.requestSubmit();
+                    } else {
+                        form.submit();
+                    }
+                    setTimeout(() => { delete form.dataset.confirmBypass; }, 0);
+                });
+            }, true);
 
             // Forms: block double submits and show a clear action message.
             document.addEventListener('submit', function (event) {

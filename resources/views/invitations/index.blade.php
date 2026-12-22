@@ -96,7 +96,10 @@
     </div>
     <form method="POST" action="{{ route('events.invitations.card-templates', $event) }}" enctype="multipart/form-data"
         class="p-4 sm:px-5 space-y-4" data-loading-text="Updating card template..." data-loading-hint="Stamping guest-specific cards for eligible guests."
-        onsubmit="return confirm('Save card template settings and propagate stamped cards to all eligible guests?')">
+        data-confirm="Save card template settings and propagate stamped cards to all eligible guests?"
+        data-confirm-title="Save & Propagate Template"
+        data-confirm-button="Save & Propagate"
+        data-confirm-variant="primary">
         @csrf
         <input type="hidden" name="stamp_guest_name_present" value="1">
         <div class="rounded-xl border border-surface-200 bg-surface-50 p-3">
@@ -115,7 +118,7 @@
                     <p class="mt-0.5 text-[11px] text-surface-400">Used for both Single and Double guests — the stamped QR block indicates SINGLE or DOUBLE automatically. File must not exceed {{ \App\Support\Uploads::MAX_CARD_TEMPLATE_KB }} KB.</p>
                     <input type="file" name="card_template_image" id="eventCardTemplateImage" accept="image/jpeg,image/png,image/webp"
                         data-max-kb="{{ \App\Support\Uploads::MAX_CARD_TEMPLATE_KB }}"
-                        onchange="if (this.files[0] && this.files[0].size > {{ \App\Support\Uploads::MAX_CARD_TEMPLATE_KB }} * 1024) { alert('Card template must not exceed {{ \App\Support\Uploads::MAX_CARD_TEMPLATE_KB }} KB. Selected file is ' + Math.ceil(this.files[0].size / 1024) + ' KB.'); this.value = ''; }"
+                        onchange="if (this.files[0] && this.files[0].size > {{ \App\Support\Uploads::MAX_CARD_TEMPLATE_KB }} * 1024) { window.appAlert({ title: 'File Too Large', message: 'Card template must not exceed {{ \App\Support\Uploads::MAX_CARD_TEMPLATE_KB }} KB. Selected file is ' + Math.ceil(this.files[0].size / 1024) + ' KB.', variant: 'warning' }); this.value = ''; }"
                         class="mt-2 block w-full text-xs text-surface-500 file:mr-2.5 file:rounded-lg file:border-0 file:bg-primary-50 file:px-2.5 file:py-1.5 file:text-xs file:font-medium file:text-primary-700 hover:file:bg-primary-100">
                 </div>
             </div>
@@ -805,7 +808,13 @@ document.querySelector('tbody')?.addEventListener('change', async function (even
     if (!select) return;
 
     const chosenLabel = select.options[select.selectedIndex]?.text || select.value;
-    if (!confirm('Update card type to "' + chosenLabel + '" and re-stamp this guest\'s card?')) {
+    const confirmed = await window.appConfirm({
+        title: 'Update Card Type',
+        message: 'Update card type to "' + chosenLabel + '" and re-stamp this guest\'s card?',
+        confirmText: 'Update & Re-stamp',
+        variant: 'primary',
+    });
+    if (!confirmed) {
         select.value = select.dataset.current;
         return;
     }
@@ -1435,11 +1444,17 @@ document.getElementById('sendAllPendingBtn')?.addEventListener('click', async fu
 
         const uploaded = invitations.filter(invitation => invitation.card_image_url).length;
         const fallback = invitations.length - uploaded;
-        const confirmation = 'Send invitations to ' + invitations.length + ' pending guests?\n\n' +
-            uploaded + ' have uploaded guest cards. ' +
+        const confirmation = 'Send invitations to ' + invitations.length + ' pending guests? ' +
+            uploaded + ' have uploaded guest cards and ' +
             fallback + ' will use the event cover or default image.';
 
-        if (!window.confirm(confirmation)) return;
+        const ok = await window.appConfirm({
+            title: 'Send Pending Invitations',
+            message: confirmation,
+            confirmText: 'Send Invitations',
+            variant: 'primary',
+        });
+        if (!ok) return;
 
         sendingAllInvitations = true;
         stopBulkInvitations = false;
@@ -1572,8 +1587,15 @@ document.addEventListener('submit', async function (event) {
 
     const button = form.querySelector('button[type="submit"]');
     if (button.disabled) return;
-    if (form.dataset.resend === '1'
-        && !confirm('Resend the invitation SMS to ' + form.dataset.guestName + '? It uses 1 SMS from the event balance.')) return;
+    if (form.dataset.resend === '1') {
+        const resendOk = await window.appConfirm({
+            title: 'Resend Invitation SMS',
+            message: 'Resend the invitation SMS to ' + form.dataset.guestName + '? It uses 1 SMS from the event balance.',
+            confirmText: 'Resend SMS',
+            variant: 'warning',
+        });
+        if (!resendOk) return;
+    }
 
     const statusCell = document.getElementById('sms-status-cell-' + form.dataset.invitationId);
     const originalButtonHtml = button.innerHTML;

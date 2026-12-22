@@ -17,6 +17,8 @@ class Event extends Model
 
     public const DEFAULT_DOUBLE_CARD_MINIMUM = 100000;
 
+    public const AUTO_CLOSE_AFTER_DAYS = 5;
+
     public const CHANNEL_WHATSAPP = 'whatsapp';
 
     public const CHANNEL_SMS = 'sms';
@@ -375,5 +377,64 @@ class Event extends Model
                         ->where('paid_amount', '>=', $minimum);
                 });
         });
+    }
+
+    /**
+     * Automatically mark events whose date passed by more than AUTO_CLOSE_AFTER_DAYS days as closed (completed).
+     */
+    public static function autoCloseExpired(): int
+    {
+        $cutoff = now()->startOfDay()->subDays(self::AUTO_CLOSE_AFTER_DAYS)->toDateString();
+
+        $expiredEvents = static::query()
+            ->whereIn('status', ['active', 'draft'])
+            ->whereDate('event_date', '<', $cutoff)
+            ->get(['id', 'name', 'event_date', 'status']);
+
+        if ($expiredEvents->isEmpty()) {
+            return 0;
+        }
+
+        $ids = $expiredEvents->pluck('id')->all();
+        static::query()->whereIn('id', $ids)->update(['status' => 'completed']);
+
+        $now = now();
+        $logs = $expiredEvents->map(fn (self $event) => [
+            'event_id' => $event->id,
+            'user_id' => null,
+            'action' => 'event_auto_closed',
+            'description' => "Event '{$event->name}' was automatically closed because its event date passed by more than ".self::AUTO_CLOSE_AFTER_DAYS.' days.',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ])->all();
+
+        ActivityLog::insert($logs);
+
+        return count($ids);
+    }
+
+    public function isActiveUpcoming(): bool
+    {
+        return $this->status === 'active'
+            && $this->event_date !== null
+            && $this->event_date->copy()->startOfDay()->greaterThanOrEqualTo(now()->startOfDay());
+    }
+
+    public function isRecentlyPassed(): bool
+    {
+        return $this->status === 'active'
+            && $this->event_date !== null
+            && $this->event_date->copy()->startOfDay()->lt(now()->startOfDay());
+    }
+
+    public function daysUntilAutoClose(): ?int
+    {
+        if (! $this->isRecentlyPassed()) {
+            return null;
+        }
+
+        $daysPassed = (int) $this->event_date->copy()->startOfDay()->diffInDays(now()->startOfDay());
+
+        return max(1, (self::AUTO_CLOSE_AFTER_DAYS + 1) - $daysPassed);
     }
 }

@@ -453,7 +453,7 @@
             }
 
             if (typeof html2canvas === 'undefined') {
-                window.alert('The image generator is still loading. Please try again in a moment.');
+                showCardNotice('The image generator is still loading. Please try again in a moment.');
                 return;
             }
 
@@ -475,11 +475,19 @@
                 link.click();
                 document.body.removeChild(link);
             } catch (error) {
-                window.alert('Could not generate the image. Please use Print instead.');
+                showCardNotice('Could not generate the image. Please use Print instead.');
             } finally {
                 button.disabled = false;
                 button.innerHTML = originalLabel;
             }
+        }
+
+        function showCardNotice(message) {
+            const toast = document.createElement('div');
+            toast.textContent = message;
+            toast.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:9999;background:#18181b;color:#fff;padding:10px 16px;border-radius:12px;font-size:13px;font-weight:500;box-shadow:0 12px 30px rgba(0,0,0,.22);';
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
         }
     </script>
 </body>

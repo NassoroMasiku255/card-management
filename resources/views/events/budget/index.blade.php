@@ -183,7 +183,10 @@
         <h3 class="text-sm font-semibold text-surface-900">Guest planning</h3>
         <p class="mt-0.5 text-xs text-surface-500">Approximate attendance</p>
         <form method="POST" action="{{ route('events.budget.estimated-guests', $event) }}" class="mt-4" data-ajax
-            onsubmit="return confirm('Update the expected number of guests for this event?')">
+            data-confirm="Update the expected number of guests for this event?"
+            data-confirm-title="Update Expected Guests"
+            data-confirm-button="Save"
+            data-confirm-variant="primary">
             @csrf
             @method('PUT')
             <label class="label-field">Expected number of guests</label>
@@ -311,7 +314,11 @@
                     <td class="{{ $td }} mobile-actions print:hidden" data-label="">
                         <div class="flex items-center justify-end gap-0.5">
                             <button type="button" onclick="openBudgetModal({{ $item->id }})" class="icon-action text-blue-600 hover:bg-blue-50" title="Edit service"><i class="fas fa-pen text-xs"></i></button>
-                            <form method="POST" action="{{ route('events.budget.destroy', [$event, $item]) }}" data-ajax onsubmit="return confirm('Remove {{ addslashes($item->service_name) }} from the budget?')">
+                            <form method="POST" action="{{ route('events.budget.destroy', [$event, $item]) }}" data-ajax
+                                data-confirm="Remove {{ $item->service_name }} from the budget?"
+                                data-confirm-title="Remove Budget Service"
+                                data-confirm-button="Remove"
+                                data-confirm-variant="danger">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="icon-action is-danger text-red-500 hover:bg-red-50" title="Remove service"><i class="fas fa-trash text-xs"></i></button>
@@ -340,8 +347,7 @@
             <button type="button" onclick="closeBudgetModal()" class="icon-action text-surface-400 hover:text-surface-700" aria-label="Close"><i class="fas fa-xmark"></i></button>
         </div>
 
-        <form id="budgetForm" method="POST" action="{{ route('events.budget.store', $event) }}" data-ajax data-ajax-success="closeBudgetModal" class="space-y-5 p-5 sm:p-6"
-            onsubmit="const m = document.getElementById('budgetMethod'); return (!m || m.disabled) ? true : confirm('Save changes to this budget service?');">
+        <form id="budgetForm" method="POST" action="{{ route('events.budget.store', $event) }}" data-ajax data-ajax-success="closeBudgetModal" class="space-y-5 p-5 sm:p-6">
             @csrf
             <input type="hidden" name="_method" id="budgetMethod" value="PUT" disabled>
 
@@ -439,6 +445,7 @@
             form.reset();
             methodInput.disabled = true;
             form.action = storeUrl;
+            delete form.dataset.confirm;
             title.textContent = 'Add budget service';
             submit.innerHTML = '<i class="fas fa-plus"></i> Add service';
 
@@ -449,6 +456,10 @@
                 form.action = item.update_url;
                 methodInput.disabled = false;
                 methodInput.value = 'PUT';
+                form.dataset.confirm = 'Save changes to this budget service?';
+                form.dataset.confirmTitle = 'Save Budget Service';
+                form.dataset.confirmButton = 'Save Changes';
+                form.dataset.confirmVariant = 'primary';
                 title.textContent = 'Edit budget service';
                 submit.innerHTML = '<i class="fas fa-floppy-disk"></i> Save changes';
 

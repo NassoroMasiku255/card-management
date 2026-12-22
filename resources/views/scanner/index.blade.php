@@ -98,7 +98,7 @@ let scanInterval = null;
 
 function startScanner() {
     if (!jsQRReady) {
-        alert('Scanner is still loading, please try again in a moment.');
+        window.appAlert({ title: 'Scanner Loading', message: 'Scanner is still loading, please try again in a moment.', variant: 'info' });
         return;
     }
     const video = document.getElementById('scanner-video');
@@ -115,7 +115,7 @@ function startScanner() {
 
         scanInterval = setInterval(scanFrame, 200);
     }).catch(err => {
-        alert('Camera access denied. Please use manual entry.');
+        window.appAlert({ title: 'Camera Access Denied', message: 'Camera access was denied. Please allow camera permission or use manual entry.', variant: 'warning' });
     });
 }
 

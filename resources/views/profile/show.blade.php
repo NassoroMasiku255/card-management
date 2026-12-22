@@ -54,7 +54,10 @@
 
             <form method="POST" action="{{ route('profile.update') }}" class="space-y-4"
                 data-loading-text="Saving profile..." data-loading-hint="Updating your account details."
-                onsubmit="return confirm('Save changes to your profile details?')">
+                data-confirm="Save changes to your profile details?"
+                data-confirm-title="Save Profile"
+                data-confirm-button="Save Changes"
+                data-confirm-variant="primary">
                 @csrf
                 @method('PUT')
 
@@ -91,7 +94,10 @@
 
             <form method="POST" action="{{ route('profile.password') }}" class="space-y-4"
                 data-loading-text="Updating password..." data-loading-hint="Saving your new password."
-                onsubmit="return confirm('Are you sure you want to change your password?')">
+                data-confirm="Are you sure you want to change your password?"
+                data-confirm-title="Change Password"
+                data-confirm-button="Update Password"
+                data-confirm-variant="warning">
                 @csrf
                 @method('PUT')
 
@@ -132,7 +138,10 @@
 
         <form method="POST" action="{{ route('profile.logout-devices') }}" class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end"
             data-loading-text="Signing out other devices..."
-            onsubmit="return confirm('Sign out all other browsers and revoke all mobile app tokens?')">
+            data-confirm="Sign out all other browsers and revoke all mobile app tokens?"
+            data-confirm-title="Sign Out Other Devices"
+            data-confirm-button="Sign Out All"
+            data-confirm-variant="danger">
             @csrf
             <div class="flex-1 max-w-sm">
                 <label for="logoutDevicesPassword" class="label-field">Confirm Current Password *</label>

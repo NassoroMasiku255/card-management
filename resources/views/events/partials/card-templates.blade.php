@@ -21,7 +21,7 @@
         @endif
         <input type="file" name="card_template_image" accept="image/jpeg,image/png,image/webp"
             data-max-kb="{{ \App\Support\Uploads::MAX_CARD_TEMPLATE_KB }}"
-            onchange="if (this.files[0] && this.files[0].size > {{ \App\Support\Uploads::MAX_CARD_TEMPLATE_KB }} * 1024) { alert('Card template must not exceed {{ \App\Support\Uploads::MAX_CARD_TEMPLATE_KB }} KB. Selected file is ' + Math.ceil(this.files[0].size / 1024) + ' KB.'); this.value = ''; }"
+            onchange="if (this.files[0] && this.files[0].size > {{ \App\Support\Uploads::MAX_CARD_TEMPLATE_KB }} * 1024) { window.appAlert({ title: 'File Too Large', message: 'Card template must not exceed {{ \App\Support\Uploads::MAX_CARD_TEMPLATE_KB }} KB. Selected file is ' + Math.ceil(this.files[0].size / 1024) + ' KB.', variant: 'warning' }); this.value = ''; }"
             class="w-full text-sm text-surface-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-medium file:bg-primary-50 file:text-primary-700 hover:file:bg-primary-100 border border-surface-200 bg-white rounded-xl px-1 py-1">
     </div>
 

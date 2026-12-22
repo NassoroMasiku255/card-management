@@ -243,7 +243,10 @@
                         <p class="mt-0.5 text-xs text-surface-500">{{ $paymentMethod->payment_number }}@if($paymentMethod->account_holder). {{ $paymentMethod->account_holder }}@endif</p>
                     </div>
                     <form method="POST" action="{{ route('events.payment-methods.destroy', [$event, $paymentMethod]) }}" data-ajax
-                        onsubmit="return confirm('Remove this payment account?')">
+                        data-confirm="Remove this payment account from the event?"
+                        data-confirm-title="Remove Payment Account"
+                        data-confirm-button="Remove"
+                        data-confirm-variant="danger">
                         @csrf
                         @method('DELETE')
                         <button type="submit" class="icon-action text-surface-400 hover:bg-red-50 hover:text-red-600" title="Remove payment account">

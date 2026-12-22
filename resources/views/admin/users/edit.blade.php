@@ -14,7 +14,10 @@
 
     <form method="POST" action="{{ route('admin.users.update', $user) }}"
         data-loading-text="Saving user..." data-loading-hint="Updating account and event access."
-        onsubmit="return confirm('Save changes to {{ addslashes($user->name) }}?')">
+        data-confirm="Save changes to {{ $user->name }}?"
+        data-confirm-title="Save User Changes"
+        data-confirm-button="Save Changes"
+        data-confirm-variant="primary">
         @csrf
         @method('PUT')
         @include('admin.users._form', ['selectedEventIds' => $user->events->pluck('id')->all()])

@@ -42,7 +42,10 @@
         <div class="flex shrink-0 flex-wrap items-center gap-2">
             @if($event->status === 'completed')
             <form method="POST" action="{{ route('events.reopen', $event) }}"
-                onsubmit="return confirm('Reopen this event and mark it as active again?')">
+                data-confirm="Reopen this event and mark it as active again?"
+                data-confirm-title="Reopen Event"
+                data-confirm-button="Reopen Event"
+                data-confirm-variant="primary">
                 @csrf
                 <button type="submit" class="btn btn-outline">
                     <i class="fas fa-rotate-left"></i> Reopen Event
@@ -50,7 +53,10 @@
             </form>
             @else
             <form method="POST" action="{{ route('events.close', $event) }}"
-                onsubmit="return confirm('Close this event and mark it as completed? ({{ $stats['thanked'] }} of {{ $stats['total'] }} guests thanked so far)')">
+                data-confirm="Close this event and mark it as completed? ({{ $stats['thanked'] }} of {{ $stats['total'] }} guests thanked so far)"
+                data-confirm-title="Close Event"
+                data-confirm-button="Close Event"
+                data-confirm-variant="warning">
                 @csrf
                 <button type="submit" class="btn btn-primary">
                     <i class="fas fa-flag-checkered"></i> Close Event
@@ -141,7 +147,10 @@
             <div class="flex flex-wrap items-center gap-2.5 pt-1">
                 @if($canSendWhatsApp && $whatsappTemplates->isNotEmpty())
                 <form method="POST" action="{{ route('events.closing.thank-you.send-all', $event) }}" id="sendAllWhatsAppForm"
-                    onsubmit="return confirm('Send WhatsApp thank-you message to all unsent guests in this list?')"
+                    data-confirm="Send WhatsApp thank-you message to all unsent guests in this list?"
+                    data-confirm-title="Send WhatsApp Thank-You to All"
+                    data-confirm-button="Send All"
+                    data-confirm-variant="primary"
                     data-loading-text="Sending WhatsApp thank-you messages..." data-loading-hint="Sending to all unsent invited guests.">
                     @csrf
                     <input type="hidden" name="channel" value="whatsapp">
@@ -156,7 +165,10 @@
 
                 @if($canSendSms)
                 <form method="POST" action="{{ route('events.closing.thank-you.send-all', $event) }}"
-                    onsubmit="return confirm('Send Swala SMS thank-you message to all unsent guests in this list?')"
+                    data-confirm="Send Swala SMS thank-you message to all unsent guests in this list?"
+                    data-confirm-title="Send SMS Thank-You to All"
+                    data-confirm-button="Send All"
+                    data-confirm-variant="primary"
                     data-loading-text="Sending SMS thank-you messages..." data-loading-hint="Sending via Swala SMS to all unsent invited guests.">
                     @csrf
                     <input type="hidden" name="channel" value="sms">
@@ -305,7 +317,10 @@ Iwapo wewe, familia yako, au marafiki zako mtahitaji huduma zetu siku zijazo, tu
         <div class="shrink-0">
             @if($event->status === 'completed')
             <form method="POST" action="{{ route('events.reopen', $event) }}"
-                onsubmit="return confirm('Reopen this event and mark it as active?')">
+                data-confirm="Reopen this event and mark it as active?"
+                data-confirm-title="Reopen Event"
+                data-confirm-button="Reopen Event"
+                data-confirm-variant="primary">
                 @csrf
                 <button type="submit" class="btn btn-outline">
                     <i class="fas fa-rotate-left"></i> Reopen Event
@@ -313,7 +328,10 @@ Iwapo wewe, familia yako, au marafiki zako mtahitaji huduma zetu siku zijazo, tu
             </form>
             @else
             <form method="POST" action="{{ route('events.close', $event) }}"
-                onsubmit="return confirm('Are you sure you want to close {{ addslashes($event->name) }} and mark it as completed?')">
+                data-confirm="Are you sure you want to close {{ $event->name }} and mark it as completed?"
+                data-confirm-title="Close Event"
+                data-confirm-button="Close Event"
+                data-confirm-variant="warning">
                 @csrf
                 <button type="submit" class="btn btn-primary">
                     <i class="fas fa-flag-checkered"></i> Close Event (Mark Completed)
@@ -347,11 +365,17 @@ function syncClosingTemplateSelection() {
 async function sendSingleThankYouWhatsApp(guestId, url, button) {
     const tpl = getSelectedClosingTemplate();
     if (!tpl.name) {
-        alert('Please select a WhatsApp template first.');
+        await window.appAlert({ title: 'Template Required', message: 'Please select a WhatsApp template first.', variant: 'warning' });
         return;
     }
 
-    if (!confirm('Send WhatsApp thank-you message to this guest using "' + tpl.name + '"?')) {
+    const ok = await window.appConfirm({
+        title: 'Send WhatsApp Thank-You',
+        message: 'Send WhatsApp thank-you message to this guest using "' + tpl.name + '"?',
+        confirmText: 'Send',
+        variant: 'primary',
+    });
+    if (!ok) {
         return;
     }
 
@@ -382,10 +406,10 @@ async function sendSingleThankYouWhatsApp(guestId, url, button) {
             if (bal) bal.textContent = Number(data.whatsapp_balance).toLocaleString();
         }
         if (!response.ok || !data.success) {
-            alert(data.message || 'Failed to send WhatsApp thank-you.');
+            await window.appAlert({ title: 'WhatsApp Send Failed', message: data.message || 'Failed to send WhatsApp thank-you.', variant: 'danger' });
         }
     } catch (e) {
-        alert('Network error while sending WhatsApp thank-you.');
+        await window.appAlert({ title: 'Network Error', message: 'Network error while sending WhatsApp thank-you.', variant: 'danger' });
     } finally {
         button.disabled = false;
         button.innerHTML = originalHtml;
@@ -393,7 +417,13 @@ async function sendSingleThankYouWhatsApp(guestId, url, button) {
 }
 
 async function sendSingleThankYouSms(guestId, url, button) {
-    if (!confirm('Send Swala SMS thank-you message to this guest?')) {
+    const ok = await window.appConfirm({
+        title: 'Send SMS Thank-You',
+        message: 'Send Swala SMS thank-you message to this guest?',
+        confirmText: 'Send SMS',
+        variant: 'primary',
+    });
+    if (!ok) {
         return;
     }
 
@@ -421,10 +451,10 @@ async function sendSingleThankYouSms(guestId, url, button) {
             if (bal) bal.textContent = Number(data.sms_balance).toLocaleString();
         }
         if (!response.ok || !data.success) {
-            alert(data.message || 'Failed to send SMS thank-you.');
+            await window.appAlert({ title: 'SMS Send Failed', message: data.message || 'Failed to send SMS thank-you.', variant: 'danger' });
         }
     } catch (e) {
-        alert('Network error while sending SMS thank-you.');
+        await window.appAlert({ title: 'Network Error', message: 'Network error while sending SMS thank-you.', variant: 'danger' });
     } finally {
         button.disabled = false;
         button.innerHTML = originalHtml;

@@ -12,6 +12,8 @@ class DashboardController extends Controller
 {
     public function index()
     {
+        Event::autoCloseExpired();
+
         $user = Auth::user();
 
         $events = ($user->isAdmin() ? Event::query() : $user->events())

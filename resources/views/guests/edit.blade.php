@@ -15,7 +15,10 @@
     <div class="card-surface p-8">
         <form method="POST" action="{{ route('events.guests.update', [$event, $guest]) }}" class="space-y-6"
             data-loading-text="Saving guest..." data-loading-hint="Updating the guest details."
-            onsubmit="return confirm('Save changes to {{ addslashes($guest->full_name) }}?')">
+            data-confirm="Save changes to {{ $guest->full_name }}?"
+            data-confirm-title="Save Guest Changes"
+            data-confirm-button="Save Changes"
+            data-confirm-variant="primary">
             @csrf @method('PUT')
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div class="md:col-span-2">
@@ -180,7 +183,10 @@
                                         <i class="fas fa-pen"></i>
                                     </button>
                                     <form method="POST" action="{{ route('events.guests.payments.destroy', [$event, $guest, $payment]) }}" data-ajax
-                                        onsubmit="return confirm('Remove this payment? The guest balance will be recalculated.')">
+                                        data-confirm="Remove this payment? The guest balance will be recalculated."
+                                        data-confirm-title="Remove Payment"
+                                        data-confirm-button="Remove"
+                                        data-confirm-variant="danger">
                                         @csrf @method('DELETE')
                                         <button type="submit" class="text-red-500 hover:text-red-700" title="Remove payment">
                                             <i class="fas fa-trash"></i>
@@ -209,7 +215,10 @@
         </div>
         <form id="editPaymentForm" method="POST" action="" class="flex min-h-0 flex-col" data-ajax data-ajax-success="closeEditPaymentModal"
             data-loading-text="Saving payment..."
-            onsubmit="return confirm('Update this payment and recalculate the guest balance?')">
+            data-confirm="Update this payment and recalculate the guest balance?"
+            data-confirm-title="Update Payment"
+            data-confirm-button="Save Payment"
+            data-confirm-variant="primary">
             @csrf @method('PUT')
             <div class="p-5 sm:p-6 space-y-4 overflow-y-auto">
                 <p class="text-sm text-surface-500">Correct a payment for <span class="font-semibold text-surface-900">{{ $guest->full_name }}</span>. Paid and balance are recalculated; no message is sent.</p>
