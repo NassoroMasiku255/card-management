@@ -145,7 +145,7 @@ class EventCardTemplatesTest extends TestCase
         $invitation = $guest->invitation->refresh();
         $this->assertFalse($invitation->card_stamped_with_name);
         $bandsWithoutName = $this->countTextBandsBelowQr($invitation->card_image_path);
-        $this->assertSame(2, $bandsWithoutName); // DOUBLE + Guest ID
+        $this->assertSame(1, $bandsWithoutName); // [DOUBLE] + Guest ID on one line
 
         // Toggle stamp_guest_name ON from invitations page.
         $this->actingAs($user)->post(route('events.invitations.card-templates', $event), [
@@ -156,7 +156,7 @@ class EventCardTemplatesTest extends TestCase
         $invitation->refresh();
         $this->assertTrue($invitation->card_stamped_with_name);
         $bandsWithName = $this->countTextBandsBelowQr($invitation->card_image_path);
-        $this->assertGreaterThanOrEqual(3, $bandsWithName); // DOUBLE + Guest ID + Guest Name
+        $this->assertGreaterThanOrEqual(2, $bandsWithName); // [DOUBLE + Guest ID] + Guest Name below
 
         // Updating the guest's name re-stamps their card automatically.
         $beforeRename = $invitation->card_image_path;
@@ -170,7 +170,7 @@ class EventCardTemplatesTest extends TestCase
 
         $invitation->refresh();
         $this->assertFalse($invitation->card_stamped_with_name);
-        $this->assertSame(2, $this->countTextBandsBelowQr($invitation->card_image_path));
+        $this->assertSame(1, $this->countTextBandsBelowQr($invitation->card_image_path));
     }
 
     public function test_per_invitation_stamp_guest_name_option_works_on_upload_and_send(): void
@@ -194,7 +194,7 @@ class EventCardTemplatesTest extends TestCase
         $invitation->refresh();
         $this->assertTrue($invitation->stamp_guest_name);
         $this->assertTrue($invitation->card_stamped_with_name);
-        $this->assertGreaterThanOrEqual(3, $this->countTextBandsBelowQr($invitation->card_image_path));
+        $this->assertGreaterThanOrEqual(2, $this->countTextBandsBelowQr($invitation->card_image_path));
 
         // Send invitation with stamp_guest_name unchecked -> restamps without name before sending.
         Http::fake([
@@ -215,7 +215,7 @@ class EventCardTemplatesTest extends TestCase
         $invitation->refresh();
         $this->assertFalse($invitation->stamp_guest_name);
         $this->assertFalse($invitation->card_stamped_with_name);
-        $this->assertSame(2, $this->countTextBandsBelowQr($invitation->card_image_path));
+        $this->assertSame(1, $this->countTextBandsBelowQr($invitation->card_image_path));
     }
 
     public function test_replacing_event_template_preserves_custom_guest_cards_and_forbids_strangers(): void
@@ -421,26 +421,32 @@ class EventCardTemplatesTest extends TestCase
         $image = imagecreatefromstring(Storage::disk('public')->get($path));
         $width = imagesx($image);
         $height = imagesy($image);
-        $qrSize = max(90, (int) round(min($width, $height) * 0.22));
-        $margin = max(12, (int) round(min($width, $height) * 0.03));
-        $padding = max(8, (int) round($qrSize * 0.09));
-        $boxX = max(0, $width - $qrSize - $padding * 2 - $margin);
-        $qrBottom = $margin + $padding + $qrSize;
+        $short = min($width, $height);
+        $qrSize = (int) round(min(max($short * 0.165, 92), $short * 0.30));
+        $pad = (int) max(7, round($qrSize * 0.075));
+        $topPad = (int) max(7, round($pad * 0.9));
+        $dividerGap = (int) max(4, round($pad * 0.55));
+        $cornerRadius = (int) max(12, round($qrSize * 0.14));
+        $panelWidth = $qrSize + 2 * $pad;
+        $boxX = $width - $panelWidth;
+        $startY = $topPad + $qrSize + $dividerGap + 3;
 
         $inBand = false;
         $bands = 0;
 
-        for ($y = $qrBottom + 2; $y < min($height, $qrBottom + 200); $y++) {
+        for ($y = $startY; $y < min($height, $startY + 120) && (imagecolorat($image, $width - 5, $y) & 0xFF) > 220; $y++) {
             $dark = 0;
-            for ($x = $boxX + 4; $x < min($width, $boxX + $qrSize + $padding * 2 - 4); $x++) {
+            for ($x = $boxX + $cornerRadius + 2; $x < $width - $pad; $x++) {
                 $rgb = imagecolorat($image, $x, $y);
-                $lum = (($rgb >> 16) & 0xFF) + (($rgb >> 8) & 0xFF) + ($rgb & 0xFF);
-                if ($lum < 360) {
+                $r = ($rgb >> 16) & 0xFF;
+                $g = ($rgb >> 8) & 0xFF;
+                $b = $rgb & 0xFF;
+                if ($r < 200 || $g < 170 || $b < 170) {
                     $dark++;
                 }
             }
 
-            if ($dark > 6) {
+            if ($dark > 4) {
                 if (! $inBand) {
                     $bands++;
                     $inBand = true;

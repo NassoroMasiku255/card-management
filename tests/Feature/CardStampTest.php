@@ -46,9 +46,10 @@ class CardStampTest extends TestCase
         $this->assertSame([600, 900], [imagesx($stamped), imagesy($stamped)]);
         $this->assertSame($guest->unique_id, (string) (new QRCode)->readFromBlob($disk->get($invitation->card_image_path)));
 
-        $topRight = imagecolorsforindex($stamped, imagecolorat($stamped, 600 - 25, 25));
+        // Exact top-right corner (599, 0) is docked flush with the white badge.
+        $exactCorner = imagecolorsforindex($stamped, imagecolorat($stamped, 599, 0));
         $bottomLeft = imagecolorsforindex($stamped, imagecolorat($stamped, 20, 880));
-        $this->assertGreaterThan(240, $topRight['red'] + 0);
+        $this->assertGreaterThan(240, $exactCorner['red'] + 0);
         $this->assertLessThan(20, $bottomLeft['red']);
     }
 
@@ -64,21 +65,32 @@ class CardStampTest extends TestCase
 
         $stamped = imagecreatefromstring(Storage::disk('public')->get($invitation->refresh()->card_image_path));
 
-        // Below the QR code the white panel has two lines of text: DOUBLE and the guest ID.
-        $bands = 0;
-        $inked = false;
-        for ($y = 18 + 8 + 132 + 4; imagecolorat($stamped, 437, $y) >> 16 > 200; $y++) {
-            $rowInked = false;
-            for ($x = 440; $x < 578; $x++) {
-                if ((imagecolorat($stamped, $x, $y) >> 16) < 160) {
-                    $rowInked = true;
-                    break;
+        // Below the QR code and hairline divider, the flush corner badge has a single
+        // metadata row containing both the DOUBLE pill (crimson) and the Guest ID (slate).
+        $hasCrimsonPill = false;
+        $hasSlateGuestId = false;
+
+        for ($y = 112; (imagecolorat($stamped, 595, $y) & 0xFF) > 220; $y++) {
+            for ($x = 490; $x < 592; $x++) {
+                $rgb = imagecolorat($stamped, $x, $y);
+                $r = ($rgb >> 16) & 0xFF;
+                $g = ($rgb >> 8) & 0xFF;
+                $b = $rgb & 0xFF;
+
+                // Crimson pill pixel (high red, low green)
+                if ($r > 150 && $g < 60 && $b < 90) {
+                    $hasCrimsonPill = true;
+                }
+
+                // Slate guest ID text pixel (balanced muted dark blue-gray)
+                if ($r < 120 && $g < 130 && $b < 150 && abs($r - $g) < 30) {
+                    $hasSlateGuestId = true;
                 }
             }
-            $bands += $rowInked && ! $inked ? 1 : 0;
-            $inked = $rowInked;
         }
-        $this->assertSame(2, $bands);
+
+        $this->assertTrue($hasCrimsonPill, 'Expected DOUBLE pill badge below QR code.');
+        $this->assertTrue($hasSlateGuestId, 'Expected Guest ID beside the DOUBLE pill badge.');
 
         // Nothing is added at the bottom-right.
         $this->assertLessThan(20, imagecolorat($stamped, 600 - 40, 900 - 40) >> 16);
