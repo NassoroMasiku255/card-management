@@ -6,6 +6,7 @@ use App\Models\ActivityLog;
 use App\Models\Event;
 use App\Models\Guest;
 use App\Models\Invitation;
+use App\Models\SmsTemplate;
 use App\Models\WhatsAppTemplate;
 use App\Services\ExcelImportService;
 use Illuminate\Http\Request;
@@ -89,6 +90,11 @@ class GuestController extends Controller
         }
 
         $whatsappTemplates = WhatsAppTemplate::orderBy('name')->orderBy('language')->get();
+        $smsTemplates = SmsTemplate::where('is_active', true)
+            ->orderByDesc('is_default')
+            ->orderBy('message_type')
+            ->orderBy('label')
+            ->get();
 
         $summary = [
             'total' => $event->guests()->count(),
@@ -97,7 +103,7 @@ class GuestController extends Controller
             'checked_in' => $event->invitations()->where('attendance_status', 'attended')->count(),
         ];
 
-        return view('guests.index', compact('event', 'guests', 'perPage', 'whatsappTemplates', 'summary'));
+        return view('guests.index', compact('event', 'guests', 'perPage', 'whatsappTemplates', 'smsTemplates', 'summary'));
     }
 
     public function export(Event $event)

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AdminSmsTemplateController;
 use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\AdminWhatsAppTemplateController;
 use App\Http\Controllers\AuthController;
@@ -70,6 +71,14 @@ Route::middleware('auth')->group(function () {
     Route::prefix('admin/whatsapp-templates')->name('admin.whatsapp-templates.')->group(function () {
         Route::get('/', [AdminWhatsAppTemplateController::class, 'index'])->name('index');
         Route::post('/sync', [AdminWhatsAppTemplateController::class, 'sync'])->name('sync');
+    });
+
+    // Admin Normal SMS Templates CRUD
+    Route::prefix('admin/sms-templates')->name('admin.sms-templates.')->group(function () {
+        Route::get('/', [AdminSmsTemplateController::class, 'index'])->name('index');
+        Route::post('/', [AdminSmsTemplateController::class, 'store'])->name('store');
+        Route::put('/{smsTemplate}', [AdminSmsTemplateController::class, 'update'])->name('update');
+        Route::delete('/{smsTemplate}', [AdminSmsTemplateController::class, 'destroy'])->name('destroy');
     });
 
     // Events

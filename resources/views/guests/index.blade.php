@@ -135,17 +135,24 @@
     </div>
 </div>
 
-@if($canSendWhatsApp)
+@if($canSendWhatsApp || $canSendSms)
 <div id="guestBulkBar" class="hidden card-surface mb-5 px-4 py-3 sm:px-5">
     <div class="flex flex-wrap items-center justify-between gap-3">
         <p class="flex items-center gap-2 text-sm text-surface-700">
             <span class="flex h-7 w-7 items-center justify-center rounded-full bg-green-100 text-xs font-bold text-green-700"><span id="guestSelectedCount">0</span></span>
             guests selected
         </p>
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-2.5">
+            @if($canSendWhatsApp)
             <button type="button" id="bulkWhatsAppBtn" class="btn btn-success btn-sm">
                 <i class="fab fa-whatsapp"></i> Send WhatsApp to selected
             </button>
+            @endif
+            @if($canSendSms)
+            <button type="button" id="bulkSmsBtn" class="btn btn-primary btn-sm">
+                <i class="fas fa-comment-sms"></i> Send Normal SMS to selected
+            </button>
+            @endif
             <button type="button" id="clearGuestSelection" class="text-sm text-surface-500 hover:text-surface-700">Clear</button>
         </div>
     </div>
@@ -176,7 +183,7 @@
         <table class="w-full responsive-table">
             <thead>
                 <tr class="border-b border-surface-100">
-                    @if($canSendWhatsApp)
+                    @if($canSendWhatsApp || $canSendSms)
                     <th class="py-2.5 pl-5 pr-2 text-left sm:pl-6">
                         <input type="checkbox" id="selectAllGuests" class="h-4 w-4 rounded border-surface-300 text-green-600 focus:ring-green-500" title="Select all guests shown">
                     </th>
@@ -202,7 +209,7 @@
                     $pledgedCardType = $event->cardTypeForAmount($pledgedAmount);
                 @endphp
                 <tr class="transition hover:bg-surface-50" id="guest-row-{{ $guest->id }}">
-                    @if($canSendWhatsApp)
+                    @if($canSendWhatsApp || $canSendSms)
                     <td class="py-3 pl-5 pr-2 sm:pl-6 mobile-select" data-label="">
                         <input type="checkbox" class="guest-checkbox h-4 w-4 rounded border-surface-300 text-green-600 focus:ring-green-500"
                             value="{{ $guest->id }}" data-fully-paid="{{ $guest->isFullyPaid() ? 1 : 0 }}" aria-label="Select {{ $guest->full_name }}">
@@ -441,34 +448,64 @@
 
 @if($canSendSms)
 <div id="smsModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-white rounded-t-2xl sm:rounded-xl shadow-xl w-full max-w-md overflow-hidden animate-fade-in">
-        <div class="px-6 py-4 border-b border-surface-100 flex items-center justify-between">
-            <h3 class="font-display font-bold text-lg text-surface-900">Send Normal SMS</h3>
-            <button type="button" onclick="closeSmsModal()" class="text-surface-400 hover:text-surface-600" title="Close">
+    <div class="bg-white rounded-t-2xl sm:rounded-xl shadow-xl w-full max-w-md max-h-[92dvh] flex flex-col overflow-hidden animate-fade-in">
+        <div class="px-6 py-4 border-b border-surface-100 flex shrink-0 items-center justify-between">
+            <h3 id="smsModalTitle" class="font-display font-bold text-lg text-surface-900">Send Normal SMS</h3>
+            <button type="button" onclick="cancelSmsModal()" class="text-surface-400 hover:text-surface-600" title="Close">
                 <i class="fas fa-times"></i>
             </button>
         </div>
-        <form id="smsForm" data-no-loading>
+        <form id="smsForm" class="flex min-h-0 flex-col" data-no-loading>
             @csrf
             <input type="hidden" id="smsGuestId">
-            <div class="p-5 sm:p-6 space-y-4">
+            <div class="p-5 sm:p-6 space-y-4 overflow-y-auto">
                 <p class="text-sm text-surface-600">Sending SMS to: <span id="smsGuestName" class="font-bold"></span></p>
                 <div>
                     <label for="smsMessageType" class="block text-sm font-medium text-surface-700 mb-1">Message Type</label>
-                    <select id="smsMessageType" name="message_type" required class="input-field">
+                    <select id="smsMessageType" name="message_type" required class="input-field" onchange="syncSmsTemplateSelect()">
                         <option value="reminder" id="smsReminderOption">Reminder</option>
                         <option value="invitation">Invitation</option>
+                        <option value="event_thank_you">Post-event thank-you</option>
+                        <option value="custom">Custom / General</option>
                     </select>
                     <p id="smsPaidNote" class="mt-1 hidden text-xs text-green-700"><i class="fas fa-circle-check mr-1"></i>Already paid in full, so reminders are turned off for this guest.</p>
+                    <p id="smsBulkPaidNote" class="mt-1 hidden text-xs text-surface-500"></p>
                 </div>
-                <div id="smsSendProgress" class="hidden text-sm text-surface-500">
-                    <i class="fas fa-spinner fa-spin mr-1"></i> Sending SMS...
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label for="smsTemplateSelect" class="block text-sm font-medium text-surface-700">SMS Template</label>
+                        @if(auth()->user()->isAdmin())
+                        <a href="{{ route('admin.sms-templates.index') }}" class="text-xs font-medium text-primary-600 hover:text-primary-700">
+                            <i class="fas fa-pen-to-square mr-0.5"></i> Manage templates
+                        </a>
+                        @endif
+                    </div>
+                    <select id="smsTemplateSelect" name="sms_template_id" class="input-field" onchange="updateSmsTemplatePreview()">
+                        @foreach($smsTemplates as $tpl)
+                        <option value="{{ $tpl->id }}" data-type="{{ $tpl->message_type }}" data-default="{{ $tpl->is_default ? '1' : '0' }}" data-body="{{ $tpl->body }}">
+                            {{ $tpl->label }} ({{ $tpl->type_label }})
+                        </option>
+                        @endforeach
+                    </select>
+                    <div id="smsTemplatePreviewWrap" class="mt-2 rounded-lg border border-surface-200 bg-surface-50 p-3">
+                        <p class="text-[11px] font-semibold uppercase tracking-wider text-surface-400 mb-1">Template Preview</p>
+                        <p id="smsTemplatePreview" class="whitespace-pre-line text-xs leading-relaxed text-surface-600"></p>
+                    </div>
+                </div>
+                <div id="smsSendProgress" class="hidden space-y-2 rounded-lg border border-surface-200 bg-surface-50 p-3">
+                    <div class="flex items-center justify-between text-xs font-medium text-surface-600">
+                        <span id="smsProgressLabel"><i class="fas fa-spinner fa-spin mr-1"></i> Sending SMS...</span>
+                        <span id="smsProgressCount"></span>
+                    </div>
+                    <div class="h-1.5 overflow-hidden rounded-full bg-surface-200">
+                        <div id="smsProgressBar" class="h-full rounded-full bg-blue-500 transition-all" style="width: 0%"></div>
+                    </div>
                 </div>
             </div>
-            <div class="px-5 sm:px-6 py-4 bg-surface-50 border-t border-surface-100 flex justify-end gap-3">
-                <button type="button" onclick="closeSmsModal()" class="btn btn-outline">Cancel</button>
+            <div class="px-5 sm:px-6 py-4 bg-surface-50 border-t border-surface-100 flex shrink-0 justify-end gap-3">
+                <button type="button" id="smsCancelBtn" onclick="cancelSmsModal()" class="btn btn-outline">Cancel</button>
                 <button type="submit" id="smsSubmitBtn" class="btn btn-primary">
-                    <i class="fas fa-inbox mr-2"></i> Send SMS
+                    <i class="fas fa-comment-sms mr-2"></i> Send SMS
                 </button>
             </div>
         </form>
@@ -694,12 +731,83 @@
         document.body.style.overflow = 'hidden';
     }
 
+    let pendingSmsGuestIds = [];
+    let sendingSmsMessages = false;
+    let stopSmsSend = false;
+
+    function syncSmsTemplateSelect() {
+        const typeSelect = document.getElementById('smsMessageType');
+        const templateSelect = document.getElementById('smsTemplateSelect');
+        if (!typeSelect || !templateSelect) return;
+
+        const chosenType = typeSelect.value;
+        const options = Array.from(templateSelect.options);
+        const defaultMatch = options.find(opt => opt.dataset.type === chosenType && opt.dataset.default === '1');
+        const anyMatch = options.find(opt => opt.dataset.type === chosenType);
+
+        if (defaultMatch) {
+            templateSelect.value = defaultMatch.value;
+        } else if (anyMatch) {
+            templateSelect.value = anyMatch.value;
+        }
+
+        updateSmsTemplatePreview();
+    }
+
+    function updateSmsTemplatePreview() {
+        const templateSelect = document.getElementById('smsTemplateSelect');
+        const previewEl = document.getElementById('smsTemplatePreview');
+        const wrapEl = document.getElementById('smsTemplatePreviewWrap');
+        if (!templateSelect || !previewEl || !wrapEl) return;
+
+        const selected = templateSelect.options[templateSelect.selectedIndex];
+        const body = selected?.dataset?.body || '';
+        previewEl.textContent = body;
+        wrapEl.classList.toggle('hidden', !body);
+    }
+
+    function resetSmsProgress() {
+        document.getElementById('smsSendProgress')?.classList.add('hidden');
+        const bar = document.getElementById('smsProgressBar');
+        if (bar) bar.style.width = '0%';
+        const count = document.getElementById('smsProgressCount');
+        if (count) count.textContent = '';
+        const cancelBtn = document.getElementById('smsCancelBtn');
+        if (cancelBtn) cancelBtn.textContent = 'Cancel';
+    }
+
     function openSmsModal(guestId, guestName, fullyPaid) {
+        pendingSmsGuestIds = [String(guestId)];
         document.getElementById('smsGuestId').value = guestId;
+        document.getElementById('smsModalTitle').textContent = 'Send Normal SMS';
         document.getElementById('smsGuestName').textContent = guestName;
         document.getElementById('smsMessageType').value = fullyPaid ? 'invitation' : 'reminder';
         setReminderAvailable(document.getElementById('smsReminderOption'), !fullyPaid, document.getElementById('smsPaidNote'));
-        document.getElementById('smsSendProgress').classList.add('hidden');
+        document.getElementById('smsBulkPaidNote')?.classList.add('hidden');
+        resetSmsProgress();
+        syncSmsTemplateSelect();
+        document.getElementById('smsModal').classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+    }
+
+    function openBulkSmsModal() {
+        const ids = Array.from(document.querySelectorAll('.guest-checkbox:checked')).map(checkbox => checkbox.value);
+        if (!ids.length) return;
+
+        pendingSmsGuestIds = ids;
+        document.getElementById('smsGuestId').value = ids[0];
+        document.getElementById('smsModalTitle').textContent = 'Send Normal SMS to ' + ids.length + ' guests';
+        document.getElementById('smsGuestName').textContent = ids.length + ' selected guests';
+        const paidCount = document.querySelectorAll('.guest-checkbox:checked[data-fully-paid="1"]').length;
+        document.getElementById('smsMessageType').value = paidCount === ids.length ? 'invitation' : 'reminder';
+        setReminderAvailable(document.getElementById('smsReminderOption'), paidCount < ids.length, document.getElementById('smsPaidNote'));
+        const bulkNote = document.getElementById('smsBulkPaidNote');
+        if (bulkNote) {
+            bulkNote.textContent = paidCount + ' of the selected guests ' + (paidCount === 1 ? 'has' : 'have') + ' already paid in full and will be skipped for reminders.';
+            bulkNote.classList.toggle('hidden', !paidCount || paidCount === ids.length);
+        }
+        resetSmsProgress();
+        syncSmsTemplateSelect();
         document.getElementById('smsModal').classList.remove('hidden');
         document.body.style.overflow = 'hidden';
     }
@@ -707,6 +815,16 @@
     function closeSmsModal() {
         document.getElementById('smsModal').classList.add('hidden');
         document.body.style.overflow = 'auto';
+    }
+
+    function cancelSmsModal() {
+        if (sendingSmsMessages) {
+            stopSmsSend = true;
+            document.getElementById('smsCancelBtn').textContent = 'Stopping after current...';
+            return;
+        }
+
+        closeSmsModal();
     }
 
     function openBulkWhatsAppModal() {
@@ -806,6 +924,7 @@
     document.addEventListener('ajax:updated', syncGuestSelection);
 
     document.getElementById('bulkWhatsAppBtn')?.addEventListener('click', openBulkWhatsAppModal);
+    document.getElementById('bulkSmsBtn')?.addEventListener('click', openBulkSmsModal);
     document.getElementById('clearGuestSelection')?.addEventListener('click', clearGuestSelection);
 
     document.getElementById('whatsappForm')?.addEventListener('submit', async function (event) {
@@ -939,55 +1058,123 @@
 
     document.getElementById('smsForm')?.addEventListener('submit', async function (event) {
         event.preventDefault();
+        if (sendingSmsMessages) return;
 
-        const guestId = document.getElementById('smsGuestId').value;
+        const guestIds = pendingSmsGuestIds.length ? [...pendingSmsGuestIds] : [document.getElementById('smsGuestId').value].filter(Boolean);
+        if (!guestIds.length) return;
+
         const messageType = document.getElementById('smsMessageType').value;
+        const smsTemplateId = document.getElementById('smsTemplateSelect')?.value || null;
         const submitButton = document.getElementById('smsSubmitBtn');
+        const cancelButton = document.getElementById('smsCancelBtn');
         const progress = document.getElementById('smsSendProgress');
-        const statusCell = document.getElementById('sms-status-cell-' + guestId);
+        const progressBar = document.getElementById('smsProgressBar');
+        const progressCount = document.getElementById('smsProgressCount');
         const originalButtonHtml = submitButton.innerHTML;
 
+        sendingSmsMessages = true;
+        stopSmsSend = false;
         submitButton.disabled = true;
         submitButton.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Sending...';
+        if (guestIds.length > 1) cancelButton.textContent = 'Stop';
         progress.classList.remove('hidden');
-        if (statusCell) {
-            statusCell.innerHTML = '<span class="text-xs text-surface-400"><i class="fas fa-spinner fa-spin mr-1"></i>Sending SMS...</span>';
-        }
 
-        try {
-            const response = await fetch(sendMessageUrlBase + '/' + encodeURIComponent(guestId) + '/send-message', {
-                method: 'POST',
-                headers: {
-                    'X-CSRF-TOKEN': csrfToken,
-                    'Accept': 'application/json',
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({ channel: 'sms', message_type: messageType }),
-            });
+        let sent = 0;
+        let failed = 0;
+        let skipped = 0;
+        let balanceMessage = '';
+        let lastMessage = '';
 
-            let data = {};
-            try {
-                data = await response.json();
-            } catch (error) {
-                data = {};
+        for (let i = 0; i < guestIds.length; i++) {
+            if (stopSmsSend) break;
+
+            const guestId = guestIds[i];
+            const checkbox = document.querySelector('.guest-checkbox[value="' + guestId + '"]');
+            if (messageType === 'reminder' && checkbox?.dataset.fullyPaid === '1') {
+                skipped++;
+                progressCount.textContent = (i + 1) + ' / ' + guestIds.length;
+                progressBar.style.width = Math.round(((i + 1) / guestIds.length) * 100) + '%';
+                continue;
             }
 
-            if (statusCell && data.reason !== 'insufficient_balance' && data.reason !== 'already_paid') {
-                statusCell.innerHTML = renderMessageStatus(data.status);
-            }
-
-            showGuestToast(data.message || (data.success ? 'SMS sent.' : 'Failed to send SMS.'), data.success ? 'success' : 'warning');
-        } catch (error) {
+            const statusCell = document.getElementById('sms-status-cell-' + guestId);
             if (statusCell) {
-                statusCell.innerHTML = '<span class="badge bg-red-100 text-red-700">SMS Failed</span>';
+                statusCell.innerHTML = '<span class="text-xs text-surface-400"><i class="fas fa-spinner fa-spin mr-1"></i>Sending SMS...</span>';
             }
-            showGuestToast('Failed to send SMS.', 'warning');
+
+            try {
+                const payload = { channel: 'sms', message_type: messageType };
+                if (smsTemplateId) payload.sms_template_id = Number(smsTemplateId);
+
+                const response = await fetch(sendMessageUrlBase + '/' + encodeURIComponent(guestId) + '/send-message', {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': csrfToken,
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(payload),
+                });
+
+                let data = {};
+                try {
+                    data = await response.json();
+                } catch (error) {
+                    data = {};
+                }
+
+                lastMessage = data.message || '';
+
+                if (data.reason === 'insufficient_balance') {
+                    balanceMessage = data.message || 'SMS balance reached 0.';
+                    break;
+                }
+
+                if (data.reason === 'already_paid') {
+                    skipped++;
+                } else {
+                    if (statusCell) {
+                        statusCell.innerHTML = renderMessageStatus(data.status);
+                    }
+                    if (data.success) {
+                        sent++;
+                    } else {
+                        failed++;
+                    }
+                }
+            } catch (error) {
+                failed++;
+                if (statusCell) {
+                    statusCell.innerHTML = '<span class="badge bg-red-100 text-red-700">SMS Failed</span>';
+                }
+            }
+
+            progressCount.textContent = (i + 1) + ' / ' + guestIds.length;
+            progressBar.style.width = Math.round(((i + 1) / guestIds.length) * 100) + '%';
         }
 
+        const stopped = stopSmsSend;
+        sendingSmsMessages = false;
+        stopSmsSend = false;
         submitButton.disabled = false;
         submitButton.innerHTML = originalButtonHtml;
-        progress.classList.add('hidden');
+        resetSmsProgress();
         closeSmsModal();
+
+        if (guestIds.length === 1 && !balanceMessage) {
+            showGuestToast(lastMessage || (sent ? 'SMS sent.' : 'Failed to send SMS.'), sent ? 'success' : 'warning');
+            return;
+        }
+
+        clearGuestSelection();
+        let summary = sent + ' SMS ' + (sent === 1 ? 'message' : 'messages') + ' sent' +
+            (failed ? ', ' + failed + ' failed' : '') +
+            (skipped ? ', ' + skipped + ' skipped (already paid)' : '');
+        summary = (stopped ? 'Stopped. ' : '') + summary + '.';
+        if (balanceMessage) {
+            summary = balanceMessage + (sent ? ' ' + sent + ' SMS sent before balance ran out.' : '');
+        }
+        showGuestToast(summary, failed || balanceMessage ? 'warning' : 'success');
     });
 
     syncGuestSelection();
@@ -1003,7 +1190,7 @@
         }
 
         if (event.target == smsModal) {
-            closeSmsModal();
+            cancelSmsModal();
         }
 
         if (event.target == paymentModal) {

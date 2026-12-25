@@ -32,6 +32,20 @@
         </div>
     </div>
 
+    <!-- Channel Tabs -->
+    <div class="flex items-center gap-2 border-b border-surface-200">
+        <a href="{{ route('admin.whatsapp-templates.index') }}"
+            class="inline-flex items-center gap-2 border-b-2 border-primary-600 px-4 py-2.5 text-sm font-semibold text-primary-700">
+            <i class="fab fa-whatsapp text-green-600"></i>
+            <span>WhatsApp Templates</span>
+        </a>
+        <a href="{{ route('admin.sms-templates.index') }}"
+            class="inline-flex items-center gap-2 border-b-2 border-transparent px-4 py-2.5 text-sm font-medium text-surface-500 transition hover:text-surface-800">
+            <i class="fas fa-comment-sms text-blue-600"></i>
+            <span>Normal SMS Templates</span>
+        </a>
+    </div>
+
     <!-- Stats Overview -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="bg-white rounded-xl border border-surface-200 p-4 shadow-soft">

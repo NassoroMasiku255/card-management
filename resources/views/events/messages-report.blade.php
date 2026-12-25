@@ -20,7 +20,9 @@
         'invitation' => ['icon' => 'fa-envelope-open-text', 'tone' => 'bg-primary-50 text-primary-600'],
         'reminder' => ['icon' => 'fa-bell', 'tone' => 'bg-amber-50 text-amber-600'],
         'payment_thank_you' => ['icon' => 'fa-hand-holding-heart', 'tone' => 'bg-green-50 text-green-600'],
+        'event_thank_you' => ['icon' => 'fa-heart', 'tone' => 'bg-rose-50 text-rose-600'],
         'details_link' => ['icon' => 'fa-link', 'tone' => 'bg-sky-50 text-sky-600'],
+        'custom' => ['icon' => 'fa-comment-sms', 'tone' => 'bg-blue-50 text-blue-600'],
     ];
 
     $guestTotal = $event->guests->count();
@@ -51,6 +53,9 @@
                 <span class="badge gap-1.5 bg-green-100 text-green-700">
                     <span class="h-1.5 w-1.5 rounded-full bg-green-500"></span> WhatsApp connected
                 </span>
+                <span class="badge gap-1.5 bg-blue-100 text-blue-700">
+                    <span class="h-1.5 w-1.5 rounded-full bg-blue-500"></span> Normal SMS active
+                </span>
             </div>
             <h1 class="mt-2.5 font-display text-2xl font-bold leading-tight text-surface-900 sm:text-3xl">Message Tracking Report</h1>
             <div class="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm text-surface-600">
@@ -60,6 +65,11 @@
         </div>
 
         <div class="flex shrink-0 flex-wrap items-center gap-2">
+            @if(auth()->user()->isAdmin())
+            <a href="{{ route('admin.sms-templates.index') }}" class="btn btn-outline">
+                <i class="fas fa-comment-sms"></i> SMS Templates
+            </a>
+            @endif
             <button type="button" onclick="window.print()" class="btn btn-primary">
                 <i class="fas fa-print"></i> Print
             </button>
@@ -185,6 +195,35 @@
     @endif
 </div>
 
+<!-- Channel filter -->
+<div class="mb-4 flex flex-wrap items-center justify-between gap-3 print:hidden">
+    <div class="inline-flex items-center gap-1 rounded-xl border border-surface-200 bg-white p-1 shadow-soft">
+        <a href="{{ route('events.messages.report', ['event' => $event, 'channel' => 'all']) }}"
+            class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition {{ $activeChannel === 'all' ? 'bg-surface-900 text-white' : 'text-surface-600 hover:bg-surface-100' }}">
+            <span>All channels</span>
+            <span class="rounded-full px-1.5 py-0.5 text-[10px] {{ $activeChannel === 'all' ? 'bg-white/20 text-white' : 'bg-surface-100 text-surface-500' }}">{{ number_format($channels['whatsapp']['total'] + $channels['normal']['total']) }}</span>
+        </a>
+        <a href="{{ route('events.messages.report', ['event' => $event, 'channel' => 'whatsapp']) }}"
+            class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition {{ $activeChannel === 'whatsapp' ? 'bg-green-600 text-white' : 'text-surface-600 hover:bg-surface-100' }}">
+            <i class="fab fa-whatsapp"></i>
+            <span>WhatsApp</span>
+            <span class="rounded-full px-1.5 py-0.5 text-[10px] {{ $activeChannel === 'whatsapp' ? 'bg-white/20 text-white' : 'bg-surface-100 text-surface-500' }}">{{ number_format($channels['whatsapp']['total']) }}</span>
+        </a>
+        <a href="{{ route('events.messages.report', ['event' => $event, 'channel' => 'sms']) }}"
+            class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition {{ $activeChannel === 'sms' ? 'bg-blue-600 text-white' : 'text-surface-600 hover:bg-surface-100' }}">
+            <i class="fas fa-comment-sms"></i>
+            <span>Normal SMS</span>
+            <span class="rounded-full px-1.5 py-0.5 text-[10px] {{ $activeChannel === 'sms' ? 'bg-white/20 text-white' : 'bg-surface-100 text-surface-500' }}">{{ number_format($channels['normal']['total']) }}</span>
+        </a>
+    </div>
+    <p class="text-xs text-surface-500">
+        Showing:
+        <span class="font-semibold text-surface-700">
+            {{ $activeChannel === 'whatsapp' ? 'WhatsApp only' : ($activeChannel === 'sms' ? 'Normal SMS only' : 'WhatsApp & Normal SMS combined') }}
+        </span>
+    </p>
+</div>
+
 <!-- KPI cards -->
 <div class="mb-6 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-surface-200 bg-surface-200 shadow-soft sm:grid-cols-3 xl:grid-cols-6">
     <div class="bg-white p-4 sm:p-5">
@@ -255,7 +294,7 @@
                     <p class="mt-1.5 text-xs text-surface-400">{{ number_format($channels['whatsapp']['delivered']) }} delivered &middot; {{ number_format($channels['whatsapp']['read']) }} read</p>
                 </div>
                 <div class="text-right">
-                    <p class="text-2xl font-semibold tracking-tight text-surface-900">{{ $deliveredRate }}%</p>
+                    <p class="text-2xl font-semibold tracking-tight text-surface-900">{{ $channels['whatsapp']['delivery_rate'] }}%</p>
                     <p class="text-xs text-surface-500">delivery rate</p>
                 </div>
             </div>
@@ -280,30 +319,43 @@
         <div class="p-5 sm:p-6">
             <div class="flex items-start justify-between gap-3">
                 <div class="flex items-center gap-3">
-                    <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-surface-100 text-surface-500">
-                        <i class="fas fa-comment-dots"></i>
+                    <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+                        <i class="fas fa-comment-sms text-lg"></i>
                     </div>
                     <div>
                         <p class="text-sm font-semibold text-surface-900">{{ $channels['normal']['label'] }}</p>
-                        <p class="text-xs text-surface-500">SMS &amp; in-app</p>
+                        <p class="text-xs text-surface-500">Normal SMS (SwalaSMS)</p>
                     </div>
                 </div>
-                <span class="badge bg-amber-100 text-amber-700">Coming soon</span>
+                <span class="badge bg-blue-100 text-blue-700">Active</span>
             </div>
 
             <div class="mt-5 flex flex-wrap items-end justify-between gap-4">
                 <div>
                     <p class="text-xs text-surface-500">Messages sent</p>
-                    <p class="mt-1 text-3xl font-semibold leading-none tracking-tight text-surface-300">{{ number_format($channels['normal']['total']) }}</p>
-                    <p class="mt-1.5 text-xs text-surface-400">Normal messages are not enabled yet</p>
+                    <p class="mt-1 text-3xl font-semibold leading-none tracking-tight text-surface-900">{{ number_format($channels['normal']['total']) }}</p>
+                    <p class="mt-1.5 text-xs text-surface-400">{{ number_format($channels['normal']['sent']) }} sent &middot; {{ number_format($channels['normal']['delivered']) }} delivered</p>
                 </div>
                 <div class="text-right">
-                    <p class="text-2xl font-semibold tracking-tight text-surface-300">—</p>
+                    <p class="text-2xl font-semibold tracking-tight text-surface-900">{{ $channels['normal']['delivery_rate'] }}%</p>
                     <p class="text-xs text-surface-500">delivery rate</p>
                 </div>
             </div>
 
-            <p class="mt-5 border-t border-surface-100 pt-4 text-xs leading-relaxed text-surface-500">Normal messaging is being prepared. When it launches, SMS and in-app delivery will appear here alongside WhatsApp with the same tracking detail.</p>
+            <div class="mt-5 grid grid-cols-3 gap-4 border-t border-surface-100 pt-4">
+                <div>
+                    <p class="flex items-center gap-1.5 text-xs text-surface-500"><span class="h-1.5 w-1.5 rounded-full bg-blue-500"></span>Sent</p>
+                    <p class="mt-0.5 text-base font-semibold text-surface-900">{{ number_format($channels['normal']['sent']) }}</p>
+                </div>
+                <div>
+                    <p class="flex items-center gap-1.5 text-xs text-surface-500"><span class="h-1.5 w-1.5 rounded-full bg-green-500"></span>Delivered</p>
+                    <p class="mt-0.5 text-base font-semibold text-surface-900">{{ number_format($channels['normal']['delivered']) }}</p>
+                </div>
+                <div>
+                    <p class="flex items-center gap-1.5 text-xs text-surface-500"><span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>Failed</p>
+                    <p class="mt-0.5 text-base font-semibold text-surface-900">{{ number_format($channels['normal']['failed']) }}</p>
+                </div>
+            </div>
         </div>
     </div>
 </div>
@@ -546,6 +598,7 @@
             <thead>
                 <tr class="border-b border-surface-100 text-left">
                     <th class="{{ $th }}">Recipient</th>
+                    <th class="{{ $th }}">Channel</th>
                     <th class="{{ $th }}">Type</th>
                     <th class="{{ $th }}">Template</th>
                     <th class="{{ $th }}">Status</th>
@@ -559,6 +612,13 @@
                         <div class="font-medium text-surface-900">{{ $message->guest?->full_name ?? 'Unknown guest' }}</div>
                         <div class="mt-0.5 text-xs text-surface-400">{{ $message->to_phone }}</div>
                     </td>
+                    <td class="{{ $td }}">
+                        @if($message->channel_key === 'sms')
+                        <span class="badge gap-1 bg-blue-50 text-blue-700"><i class="fas fa-comment-sms text-[10px]"></i> Normal SMS</span>
+                        @else
+                        <span class="badge gap-1 bg-green-50 text-green-700"><i class="fab fa-whatsapp text-[11px]"></i> WhatsApp</span>
+                        @endif
+                    </td>
                     <td class="{{ $td }}"><span class="badge bg-surface-100 text-surface-600">{{ \Illuminate\Support\Str::headline($message->message_type) }}</span></td>
                     <td class="{{ $td }} text-surface-500">{{ $message->template_name ?: '—' }}</td>
                     <td class="{{ $td }}"><span class="badge {{ $message->status_badge_class }}">{{ $message->status_label }}</span></td>
@@ -566,9 +626,9 @@
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="5" class="px-5 py-12 text-center">
+                    <td colspan="6" class="px-5 py-12 text-center">
                         <p class="text-sm font-medium text-surface-700">No outbound messages yet</p>
-                        <p class="mt-1 text-xs text-surface-500">Send invitations to start tracking delivery here.</p>
+                        <p class="mt-1 text-xs text-surface-500">Send WhatsApp or Normal SMS messages to start tracking delivery here.</p>
                     </td>
                 </tr>
                 @endforelse

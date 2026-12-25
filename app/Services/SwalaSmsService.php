@@ -6,6 +6,7 @@ use App\Models\Event;
 use App\Models\Guest;
 use App\Models\Invitation;
 use App\Models\SmsMessage;
+use App\Models\SmsTemplate;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
@@ -13,17 +14,24 @@ use Illuminate\Support\Str;
 
 class SwalaSmsService
 {
-    public function send(Guest $guest, Event $event, string $messageType, ?Invitation $invitation = null): SmsMessage
+    public function send(Guest $guest, Event $event, string $messageType, ?Invitation $invitation = null, ?SmsTemplate $template = null): SmsMessage
     {
+        $resolvedTemplate = $template ?? SmsTemplate::resolveFor($messageType);
+        $rawText = $resolvedTemplate
+            ? $resolvedTemplate->render($guest, $event, $invitation)
+            : $this->messageText($guest, $event, $messageType, $invitation);
+
         $reference = (string) Str::uuid();
         $message = SmsMessage::create([
             'event_id' => $event->id,
             'guest_id' => $guest->id,
             'invitation_id' => $invitation?->id,
+            'sms_template_id' => $resolvedTemplate?->id,
+            'template_name' => $resolvedTemplate?->label ?? $resolvedTemplate?->name,
             'message_type' => $messageType,
             'to_phone' => $guest->formatted_phone,
             'from_name' => (string) config('services.swalasms.sender_id'),
-            'text' => $this->plainSmsText($this->messageText($guest, $event, $messageType, $invitation)),
+            'text' => $this->plainSmsText($rawText),
             'reference' => $reference,
             'status' => 'queued',
         ]);

@@ -6,6 +6,7 @@ use App\Models\ActivityLog;
 use App\Models\Event;
 use App\Models\Guest;
 use App\Models\Invitation;
+use App\Models\SmsTemplate;
 use App\Models\WhatsAppMessage;
 use App\Models\WhatsAppTemplate;
 use App\Services\CardStamper;
@@ -436,8 +437,9 @@ class InvitationController extends Controller
             'channel' => 'nullable|string|in:whatsapp,sms',
             'template_name' => $channel === 'sms' ? 'nullable|string' : 'required|string',
             'template_language' => 'nullable|string|max:32',
+            'sms_template_id' => 'nullable|integer|exists:sms_templates,id',
             'message_type' => $channel === 'sms'
-                ? 'required|string|in:reminder,invitation'
+                ? 'required|string|in:reminder,invitation,event_thank_you,custom'
                 : 'required|string|in:reminder,invitation,other',
         ]);
 
@@ -466,11 +468,15 @@ class InvitationController extends Controller
         }
 
         if ($channel === 'sms') {
-            $smsMessage = $this->sms->send($guest, $event, $request->message_type, $invitation);
+            $smsTemplate = $request->filled('sms_template_id')
+                ? SmsTemplate::where('id', (int) $request->input('sms_template_id'))->where('is_active', true)->first()
+                : null;
+
+            $smsMessage = $this->sms->send($guest, $event, $request->message_type, $invitation, $smsTemplate);
             $success = $smsMessage->status === 'sent';
             $message = $success
-                ? ucfirst($request->message_type)." SMS sent to {$guest->full_name}. Status: {$smsMessage->status_label}."
-                : 'Failed to send '.$request->message_type." SMS to {$guest->full_name}."
+                ? ucfirst(str_replace('_', ' ', $request->message_type))." SMS sent to {$guest->full_name}. Status: {$smsMessage->status_label}."
+                : 'Failed to send '.str_replace('_', ' ', $request->message_type)." SMS to {$guest->full_name}."
                     .($smsMessage->error_message ? " ({$smsMessage->error_message})" : '');
 
             if ($success) {
@@ -478,7 +484,7 @@ class InvitationController extends Controller
                     'event_id' => $event->id,
                     'user_id' => Auth::id(),
                     'action' => 'sms_message_sent',
-                    'description' => ucfirst($request->message_type)." SMS sent to {$guest->full_name}.",
+                    'description' => ucfirst(str_replace('_', ' ', $request->message_type))." SMS sent to {$guest->full_name}.",
                 ]);
             }
 
@@ -491,7 +497,7 @@ class InvitationController extends Controller
                         'state' => $smsMessage->status,
                         'label' => $smsMessage->status_label,
                         'badge_class' => $smsMessage->status_badge_class,
-                        'message_type' => ucfirst($smsMessage->message_type).' SMS',
+                        'message_type' => ucfirst(str_replace('_', ' ', $smsMessage->message_type)).' SMS',
                         'updated_at' => optional($smsMessage->status_updated_at)->diffForHumans(),
                         'error_message' => $smsMessage->error_message,
                     ],
@@ -585,7 +591,11 @@ class InvitationController extends Controller
             return $this->insufficientBalanceResponse($request, Event::CHANNEL_SMS);
         }
 
-        $smsMessage = $this->sms->send($invitation->guest, $event, 'invitation', $invitation);
+        $smsTemplate = $request->filled('sms_template_id')
+            ? SmsTemplate::where('id', (int) $request->input('sms_template_id'))->where('is_active', true)->first()
+            : null;
+
+        $smsMessage = $this->sms->send($invitation->guest, $event, 'invitation', $invitation, $smsTemplate);
         $success = $smsMessage->status === 'sent';
         $message = $success
             ? "Invitation SMS sent to {$invitation->guest->full_name}."

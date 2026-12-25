@@ -8,7 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class SmsMessage extends Model
 {
     protected $fillable = [
-        'event_id', 'guest_id', 'invitation_id', 'message_type', 'to_phone',
+        'event_id', 'guest_id', 'invitation_id', 'sms_template_id', 'template_name',
+        'message_type', 'to_phone',
         'from_name', 'text', 'reference', 'provider_message_id', 'status',
         'response', 'error_message', 'status_updated_at', 'sent_at',
     ];
@@ -32,6 +33,11 @@ class SmsMessage extends Model
     public function invitation(): BelongsTo
     {
         return $this->belongsTo(Invitation::class);
+    }
+
+    public function template(): BelongsTo
+    {
+        return $this->belongsTo(SmsTemplate::class, 'sms_template_id');
     }
 
     public function getStatusLabelAttribute(): string
