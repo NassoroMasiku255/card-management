@@ -225,13 +225,17 @@
         </div>
 
         <!-- Reminder payment accounts -->
+        @php
+            $maxPaymentMethods = \App\Models\EventPaymentMethod::MAX_PER_EVENT;
+            $paymentMethodCount = $event->paymentMethods->count();
+        @endphp
         <section class="card-surface overflow-hidden" data-ajax-region="payment-accounts">
             <div class="flex items-center justify-between gap-3 border-b border-surface-100 px-5 py-4 sm:px-6">
                 <div>
                     <h2 class="text-sm font-semibold text-surface-900">Reminder payment accounts</h2>
-                    <p class="mt-0.5 text-xs text-surface-500">All accounts listed here are included in reminder SMS messages.</p>
+                    <p class="mt-0.5 text-xs text-surface-500">Up to {{ $maxPaymentMethods }} accounts per event. Included in WhatsApp and SMS reminder messages.</p>
                 </div>
-                <span class="badge shrink-0 bg-surface-100 text-surface-600">{{ $event->paymentMethods->count() }} saved</span>
+                <span class="badge shrink-0 {{ $paymentMethodCount >= $maxPaymentMethods ? 'bg-amber-100 text-amber-700' : 'bg-surface-100 text-surface-600' }}">{{ $paymentMethodCount }} / {{ $maxPaymentMethods }} saved</span>
             </div>
 
             @if($event->paymentMethods->isNotEmpty())
@@ -260,6 +264,7 @@
             <p class="px-5 py-4 text-sm text-surface-500 sm:px-6">No event payment accounts have been added.</p>
             @endif
 
+            @if($paymentMethodCount < $maxPaymentMethods)
             <form method="POST" action="{{ route('events.payment-methods.store', $event) }}" data-ajax
                 class="grid grid-cols-1 gap-3 border-t border-surface-100 px-5 py-4 sm:grid-cols-3 sm:items-end sm:px-6"
                 data-loading-text="Adding payment account..." data-loading-hint="Saving this account for the event.">
@@ -282,6 +287,12 @@
                     </button>
                 </div>
             </form>
+            @else
+            <div class="border-t border-surface-100 bg-surface-50 px-5 py-3.5 text-xs text-surface-600 sm:px-6">
+                <i class="fas fa-circle-info mr-1.5 text-surface-400"></i>
+                Maximum of {{ $maxPaymentMethods }} payment accounts reached. Remove an existing account to add another.
+            </div>
+            @endif
         </section>
 
         <!-- Activity -->

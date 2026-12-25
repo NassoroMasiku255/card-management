@@ -151,5 +151,7 @@ Route::middleware('auth')->group(function () {
 
     // Webhook logs
     Route::get('/webhook-logs', [WebhookLogController::class, 'index'])->name('webhook-logs.index');
+    Route::get('/webhook-logs/chats', [WebhookLogController::class, 'chats'])->name('webhook-logs.chats');
+    Route::get('/webhook-logs/{webhookLog}/media', [WebhookLogController::class, 'media'])->name('webhook-logs.media');
     Route::get('/webhook-logs/{webhookLog}', [WebhookLogController::class, 'show'])->name('webhook-logs.show');
 });

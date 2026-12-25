@@ -7,6 +7,7 @@ use App\Models\Guest;
 use App\Models\Invitation;
 use App\Models\User;
 use App\Models\WhatsAppMessage;
+use App\Models\WhatsAppTemplate;
 use App\Services\WhatsAppService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -95,7 +96,7 @@ class WhatsAppReminderTest extends TestCase
         $this->assertTrue(app(WhatsAppService::class)->sendReminder($guest, $invitation));
 
         Http::assertSent(fn ($request) => $request->data()['template']['components'][0]['parameters'][3]['text']
-            === 'M-Pesa: 0755000111. Nassoro Masiku; CRDB: 0155000222. Nassoro Masiku');
+            === '1) M-Pesa: 0755000111 (Nassoro Masiku) | 2) CRDB: 0155000222 (Nassoro Masiku)');
     }
 
     public function test_guest_list_message_send_returns_json_status_for_ajax(): void
@@ -340,6 +341,98 @@ class WhatsAppReminderTest extends TestCase
         $this->assertSame('Re-engagement message required', $message->error_message);
         $this->assertNotNull($message->failed_at);
         $this->assertSame('failed', $invitation->fresh()->send_status);
+    }
+
+    public function test_eight_slot_reminder_template_sends_five_payment_slots_with_blanks_for_unused(): void
+    {
+        Http::fake([
+            'graph.facebook.com/*' => Http::response([
+                'messages' => [['id' => 'wamid.eight_slot']],
+            ], 200),
+        ]);
+
+        [$guest] = $this->makeGuestAndInvitation();
+        $event = $guest->event;
+        $user = $event->user;
+        $event->paymentMethods()->create([
+            'payment_name' => 'M-Pesa',
+            'payment_number' => '0755000111',
+            'account_holder' => 'Nassoro Masiku',
+        ]);
+        $event->paymentMethods()->create([
+            'payment_name' => 'CRDB',
+            'payment_number' => '0155000222',
+            'account_holder' => 'Nassoro Masiku',
+        ]);
+
+        WhatsAppTemplate::create([
+            'name' => 'ukumbusho_xmas',
+            'language' => 'sw',
+            'category' => 'UTILITY',
+            'status' => 'APPROVED',
+            'body_text' => "*Habari* {{1}}. Ahadi {{2}} kwa {{3}}.\nNjia za kuchangia:\n{{4}}\n{{5}}\n{{6}}\n{{7}}\n{{8}}",
+        ]);
+
+        $this->actingAs($user)
+            ->postJson(route('events.guests.send-message', [$event, $guest]), [
+                'channel' => 'whatsapp',
+                'message_type' => 'reminder',
+                'template_name' => 'ukumbusho_xmas',
+            ])
+            ->assertOk()
+            ->assertJsonPath('success', true);
+
+        Http::assertSent(function ($request) {
+            $body = $request->data();
+            $params = data_get($body, 'template.components.0.parameters', []);
+
+            return data_get($body, 'template.name') === 'ukumbusho_xmas'
+                && data_get($body, 'template.language.code') === 'sw'
+                && count($params) === 8
+                && ($params[0]['text'] ?? null) === 'Jane Doe'
+                && ($params[1]['text'] ?? null) === 'Mchango 200,000 TZS'
+                && ($params[2]['text'] ?? null) === 'Wedding'
+                && ($params[3]['text'] ?? null) === 'M-Pesa: 0755000111 (Nassoro Masiku)'
+                && ($params[4]['text'] ?? null) === 'CRDB: 0155000222 (Nassoro Masiku)'
+                && ($params[5]['text'] ?? null) === "\u{200B}"
+                && ($params[6]['text'] ?? null) === "\u{200B}"
+                && ($params[7]['text'] ?? null) === "\u{200B}";
+        });
+    }
+
+    public function test_event_cannot_have_more_than_five_payment_methods(): void
+    {
+        [$guest] = $this->makeGuestAndInvitation();
+        $event = $guest->event;
+        $user = $event->user;
+
+        for ($i = 1; $i <= 5; $i++) {
+            $this->actingAs($user)
+                ->post(route('events.payment-methods.store', $event), [
+                    'payment_name' => "Account {$i}",
+                    'payment_number' => "070000000{$i}",
+                    'account_holder' => 'Nassoro Masiku',
+                ])
+                ->assertRedirect(route('events.show', $event));
+        }
+
+        $this->assertSame(5, $event->paymentMethods()->count());
+
+        $this->actingAs($user)
+            ->post(route('events.payment-methods.store', $event), [
+                'payment_name' => 'Account 6',
+                'payment_number' => '0700000006',
+            ])
+            ->assertRedirect(route('events.show', $event))
+            ->assertSessionHasErrors('payment_name');
+
+        $this->assertSame(5, $event->paymentMethods()->count());
+
+        $this->actingAs($user)
+            ->get(route('events.show', $event))
+            ->assertOk()
+            ->assertSee('5 / 5 saved')
+            ->assertSee('Maximum of 5 payment accounts reached');
     }
 
     private function postSigned(array $payload): TestResponse

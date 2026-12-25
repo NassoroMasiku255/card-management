@@ -12,6 +12,13 @@ class EventPaymentMethodController extends Controller
     {
         $this->authorizeEvent($event);
 
+        if ($event->paymentMethods()->count() >= EventPaymentMethod::MAX_PER_EVENT) {
+            return redirect()
+                ->route('events.show', $event)
+                ->withErrors(['payment_name' => 'You can add at most '.EventPaymentMethod::MAX_PER_EVENT.' payment accounts per event.'])
+                ->with('error', 'You can add at most '.EventPaymentMethod::MAX_PER_EVENT.' payment accounts per event.');
+        }
+
         $validated = $request->validate([
             'payment_name' => 'required|string|max:255',
             'payment_number' => 'required|string|max:100',

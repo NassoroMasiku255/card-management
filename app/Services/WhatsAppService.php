@@ -328,35 +328,34 @@ class WhatsAppService
     }
 
     /**
-     * Send the configured reminder template. The reminder_sw template expects
-     * four body parameters in this exact order:
-     *   1. guest full name
-     *   2. contribution amount (e.g. "Mchango 200,000 TZS")
-     *   3. event name
-     *   4. payment details (bank accounts / mobile money)
+     * Send the configured reminder template.
+     * Supports both the 4-slot template ({{1}} name, {{2}} amount, {{3}} event,
+     * {{4}} combined payment details) and multi-slot templates such as the 8-slot
+     * template where {{4}}..{{8}} each hold one event payment method (up to 5,
+     * with any unused slots sent as a zero-width blank so Meta accepts them).
      */
     public function sendReminder(Guest $guest, ?Invitation $invitation = null, ?string $templateName = null, ?string $templateLanguage = null): bool
     {
         $event = $guest->event;
 
         $template = $templateName ?: $this->reminderTemplateName;
-        $language = $templateLanguage;
-
-        if (! $language && $template) {
-            $dbTemplate = WhatsAppTemplate::where('name', $template)->first();
-            if ($dbTemplate) {
-                $language = $dbTemplate->language;
-            }
-        }
-
-        $language = $language ?: $this->reminderTemplateLanguage;
+        $dbTemplate = $template ? $this->resolveInvitationTemplate($template, $templateLanguage) : null;
+        $language = $templateLanguage ?: ($dbTemplate?->language ?: $this->reminderTemplateLanguage);
 
         $bodyParameters = [
             ['type' => 'text', 'text' => $guest->full_name],
             ['type' => 'text', 'text' => $this->formatContribution($guest)],
             ['type' => 'text', 'text' => $event?->name ?? ''],
-            ['type' => 'text', 'text' => $this->paymentDetails($event)],
         ];
+
+        $slotCount = $this->templateBodyParameterCount($dbTemplate?->body_text);
+        if ($slotCount > 4) {
+            foreach ($this->paymentMethodSlots($event, $slotCount - 3) as $slotText) {
+                $bodyParameters[] = ['type' => 'text', 'text' => $slotText];
+            }
+        } else {
+            $bodyParameters[] = ['type' => 'text', 'text' => $this->paymentDetails($event)];
+        }
 
         return $this->sendTemplateMessage(
             phone: $guest->formatted_phone,
@@ -687,12 +686,15 @@ class WhatsAppService
 
     private function paymentDetails(?Event $event): string
     {
-        $eventPaymentDetails = $event?->paymentMethods()
+        $methods = $event?->paymentMethods()
             ->orderBy('id')
             ->get()
             ->map(fn ($method) => "{$method->payment_name}: {$method->payment_number}"
-                .($method->account_holder ? ". {$method->account_holder}" : ''))
-            ->implode('; ');
+                .($method->account_holder ? " ({$method->account_holder})" : ''));
+
+        $eventPaymentDetails = $methods?->count() > 1
+            ? $methods->map(fn ($row, $i) => ($i + 1).") {$row}")->implode(' | ')
+            : $methods?->first();
 
         if ($eventPaymentDetails !== null && $eventPaymentDetails !== '') {
             return $eventPaymentDetails;
@@ -703,6 +705,41 @@ class WhatsAppService
         }
 
         return $event?->description ?? '';
+    }
+
+    /**
+     * Build individual payment-method strings for multi-slot reminder templates
+     * (e.g. {{4}}..{{8}}). Unused slots receive a zero-width blank so Meta Cloud
+     * API does not reject empty parameters while WhatsApp renders them blank.
+     *
+     * @return list<string>
+     */
+    private function paymentMethodSlots(?Event $event, int $slotCount): array
+    {
+        $methods = $event?->paymentMethods()
+            ->orderBy('id')
+            ->take($slotCount)
+            ->get()
+            ->map(fn ($method) => "{$method->payment_name}: {$method->payment_number}"
+                .($method->account_holder ? " ({$method->account_holder})" : ''))
+            ->values()
+            ->all() ?? [];
+
+        if ($methods === []) {
+            $fallback = $this->reminderPaymentDetails !== ''
+                ? $this->reminderPaymentDetails
+                : (string) ($event?->description ?? '');
+
+            if ($fallback !== '') {
+                $methods[] = $fallback;
+            }
+        }
+
+        while (count($methods) < $slotCount) {
+            $methods[] = "\u{200B}";
+        }
+
+        return array_slice($methods, 0, $slotCount);
     }
 
     /**

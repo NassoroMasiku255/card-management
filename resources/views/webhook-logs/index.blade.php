@@ -8,8 +8,9 @@
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
             <h1 class="text-2xl font-display font-bold text-surface-900">Webhook Logs</h1>
-            <p class="text-sm text-surface-500 mt-1">All incoming WhatsApp webhook events</p>
+            <p class="text-sm text-surface-500 mt-1">Incoming WhatsApp webhook events. Text, photo and document replies ({{ number_format($chatCount) }}) are on the Chats page.</p>
         </div>
+        @include('webhook-logs._tabs')
     </div>
 
     {{-- Stats --}}

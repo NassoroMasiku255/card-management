@@ -13,6 +13,13 @@ class WebhookLog extends Model
         'button_reply',
     ];
 
+    /** Replies shown on the chat page instead of the webhook log list. */
+    public const CHAT_EVENT_TYPES = [
+        'message_reply',
+        'message_image',
+        'message_document',
+    ];
+
     protected $fillable = [
         'event_id',
         'guest_id',
@@ -73,6 +80,30 @@ class WebhookLog extends Model
             'button_reply' => 'Button',
             default => null,
         };
+    }
+
+    /** @return array{kind: string, id: ?string, mime: ?string, caption: ?string, filename: ?string}|null */
+    public function getChatMediaAttribute(): ?array
+    {
+        $kind = match ($this->event_type) {
+            'message_image' => 'image',
+            'message_document' => 'document',
+            default => null,
+        };
+
+        if (! $kind) {
+            return null;
+        }
+
+        $media = $this->parsed_data[$kind] ?? [];
+
+        return [
+            'kind' => $kind,
+            'id' => $media['id'] ?? null,
+            'mime' => $media['mime_type'] ?? null,
+            'caption' => $media['caption'] ?? null,
+            'filename' => $media['filename'] ?? null,
+        ];
     }
 
     /**

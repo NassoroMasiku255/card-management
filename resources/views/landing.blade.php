@@ -133,7 +133,7 @@
                             </a>
                         @else
                             <a href="{{ route('register') }}" class="btn btn-primary px-6 py-3.5 text-sm">
-                                Start free <i class="fas fa-arrow-right text-xs"></i>
+                                Register Now <i class="fas fa-arrow-right text-xs"></i>
                             </a>
                             <a href="{{ route('login') }}" class="btn btn-outline px-6 py-3.5 text-sm">
                                 <i class="fas fa-right-to-bracket text-surface-400"></i> Sign in

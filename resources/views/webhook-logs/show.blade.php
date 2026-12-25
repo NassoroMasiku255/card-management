@@ -6,7 +6,7 @@
 
     {{-- Header --}}
     <div class="flex items-center gap-4">
-        <a href="{{ route('webhook-logs.index') }}" class="w-9 h-9 rounded-lg border border-surface-200 flex items-center justify-center text-surface-500 hover:bg-surface-50 transition">
+        <a href="{{ in_array($webhookLog->event_type, \App\Models\WebhookLog::CHAT_EVENT_TYPES, true) && $webhookLog->source_phone ? route('webhook-logs.chats', ['phone' => $webhookLog->source_phone]) : route('webhook-logs.index') }}" class="w-9 h-9 rounded-lg border border-surface-200 flex items-center justify-center text-surface-500 hover:bg-surface-50 transition">
             <i class="fas fa-arrow-left"></i>
         </a>
         <div>
