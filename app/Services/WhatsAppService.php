@@ -720,9 +720,9 @@ class WhatsAppService
             ->orderBy('id')
             ->take($slotCount)
             ->get()
-            ->map(fn ($method) => "{$method->payment_name}: {$method->payment_number}"
-                .($method->account_holder ? " ({$method->account_holder})" : ''))
             ->values()
+            ->map(fn ($method, int $i) => ($i + 1).". {$method->payment_name}: {$method->payment_number}"
+                .($method->account_holder ? " ({$method->account_holder})" : ''))
             ->all() ?? [];
 
         if ($methods === []) {

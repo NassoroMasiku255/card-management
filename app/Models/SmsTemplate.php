@@ -111,8 +111,9 @@ class SmsTemplate extends Model
         $paymentDetails = $event->paymentMethods()
             ->orderBy('id')
             ->get()
-            ->map(fn ($method) => "{$method->payment_name}: {$method->payment_number}"
-                .($method->account_holder ? ". {$method->account_holder}" : ''))
+            ->values()
+            ->map(fn ($method, int $i) => ($i + 1).". {$method->payment_name}: {$method->payment_number}"
+                .($method->account_holder ? " ({$method->account_holder})" : ''))
             ->implode("\n");
 
         if ($paymentDetails === '') {

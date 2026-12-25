@@ -392,8 +392,8 @@ class WhatsAppReminderTest extends TestCase
                 && ($params[0]['text'] ?? null) === 'Jane Doe'
                 && ($params[1]['text'] ?? null) === 'Mchango 200,000 TZS'
                 && ($params[2]['text'] ?? null) === 'Wedding'
-                && ($params[3]['text'] ?? null) === 'M-Pesa: 0755000111 (Nassoro Masiku)'
-                && ($params[4]['text'] ?? null) === 'CRDB: 0155000222 (Nassoro Masiku)'
+                && ($params[3]['text'] ?? null) === '1. M-Pesa: 0755000111 (Nassoro Masiku)'
+                && ($params[4]['text'] ?? null) === '2. CRDB: 0155000222 (Nassoro Masiku)'
                 && ($params[5]['text'] ?? null) === "\u{200B}"
                 && ($params[6]['text'] ?? null) === "\u{200B}"
                 && ($params[7]['text'] ?? null) === "\u{200B}";

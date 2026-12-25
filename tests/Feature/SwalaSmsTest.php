@@ -142,7 +142,7 @@ class SwalaSmsTest extends TestCase
         $this->assertSame(
             "Habari Jane Doe, tunakushukuru kwa ahadi yako ya TZS 200,000 kwa ajili ya Wedding.\n"
                 ."Tunakukumbusha kwa upole kutuma mchango wako kabla ya tarehe 10/12/2026.\n\n"
-                .'Namba za malipo:' ."\n\nM-Pesa: 0755000111. Jane Doe\nCRDB: 0155000222. John Doe\n\n"
+                .'Namba za malipo:' ."\n\n1. M-Pesa: 0755000111 (Jane Doe)\n2. CRDB: 0155000222 (John Doe)\n\n"
                 .'Mungu akubariki sana.',
             $message->text
         );
