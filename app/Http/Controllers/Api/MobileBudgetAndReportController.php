@@ -205,7 +205,6 @@ class MobileBudgetAndReportController extends Controller
         $channel = (string) $request->query('channel', 'all');
 
         $waOutbound = WhatsAppMessage::where('event_id', $event->id)
-            ->where('direction', 'outbound')
             ->with('guest:id,full_name')
             ->orderByDesc('id')
             ->get();
@@ -237,7 +236,7 @@ class MobileBudgetAndReportController extends Controller
                     'channel' => 'whatsapp',
                     'id' => $m->id,
                     'guest_name' => $m->guest?->full_name,
-                    'phone' => $m->phone_number,
+                    'phone' => $m->to_phone,
                     'message_type' => $m->message_type,
                     'template_name' => $m->template_name,
                     'status' => $m->status,
@@ -252,7 +251,7 @@ class MobileBudgetAndReportController extends Controller
                     'channel' => 'sms',
                     'id' => $m->id,
                     'guest_name' => $m->guest?->full_name,
-                    'phone' => $m->phone_number,
+                    'phone' => $m->to_phone,
                     'message_type' => $m->message_type,
                     'template_name' => $m->template_name,
                     'status' => $m->status,
