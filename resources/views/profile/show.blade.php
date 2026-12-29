@@ -153,6 +153,31 @@
         </form>
     </div>
 
+    <!-- Delete Account -->
+    <div class="card-surface border border-red-200 p-6">
+        <h2 class="text-base font-semibold text-red-700">Delete Account</h2>
+        <p class="mt-0.5 text-xs text-surface-500">
+            Permanently deletes your account, the events you own, and their guests, invitations, messages and uploaded files. Events owned by someone else are not deleted.
+        </p>
+
+        <form method="POST" action="{{ route('profile.destroy') }}" class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end"
+            data-loading-text="Deleting your account..."
+            data-confirm="This permanently deletes your account and all events you own. This cannot be undone."
+            data-confirm-title="Delete Account"
+            data-confirm-button="Delete Account"
+            data-confirm-variant="danger">
+            @csrf
+            @method('DELETE')
+            <div class="flex-1 max-w-sm">
+                <label for="deleteAccountPassword" class="label-field">Confirm Current Password *</label>
+                <input type="password" id="deleteAccountPassword" name="current_password" required autocomplete="current-password" class="input-field" placeholder="Enter current password to confirm">
+            </div>
+            <button type="submit" class="btn btn-outline text-red-600 border-red-200 hover:bg-red-50">
+                <i class="fas fa-trash"></i> Delete Account
+            </button>
+        </form>
+    </div>
+
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <!-- My Events & Permissions -->
         <div class="card-surface overflow-hidden">

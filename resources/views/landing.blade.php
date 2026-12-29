@@ -778,6 +778,9 @@
                     <ul class="mt-4 space-y-2.5 text-sm text-surface-600">
                         <li><a href="{{ route('login') }}" class="hover:text-primary-600">Sign in</a></li>
                         <li><a href="{{ route('register') }}" class="hover:text-primary-600">Create an account</a></li>
+                        <li><a href="{{ route('legal.terms') }}" class="hover:text-primary-600">Terms of Service</a></li>
+                        <li><a href="{{ route('legal.privacy') }}" class="hover:text-primary-600">Privacy Policy</a></li>
+                        <li><a href="{{ route('account-deletion.create') }}" class="hover:text-primary-600">Request account deletion</a></li>
                     </ul>
                 </div>
             </div>

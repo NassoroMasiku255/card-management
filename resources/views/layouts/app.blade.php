@@ -40,6 +40,11 @@
                     {{ request()->routeIs('admin.users.*') ? 'bg-primary-50 text-primary-700' : 'text-surface-600 hover:bg-surface-100 hover:text-surface-900' }}">
                     <i class="fas fa-users-gear w-4 text-center"></i> Users
                 </a>
+                <a href="{{ route('admin.account-deletion-requests.index') }}"
+                    class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition
+                    {{ request()->routeIs('admin.account-deletion-requests.*') ? 'bg-primary-50 text-primary-700' : 'text-surface-600 hover:bg-surface-100 hover:text-surface-900' }}">
+                    <i class="fas fa-user-shield w-4 text-center"></i> Deletion Requests
+                </a>
                 <a href="{{ route('admin.whatsapp-templates.index') }}"
                     class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition
                     {{ request()->routeIs('admin.whatsapp-templates.*', 'admin.sms-templates.*') ? 'bg-primary-50 text-primary-700' : 'text-surface-600 hover:bg-surface-100 hover:text-surface-900' }}">
@@ -154,6 +159,13 @@
                 @endif
 
                 @yield('content')
+                <footer class="mt-10 border-t border-surface-200 pt-4 text-xs text-surface-500">
+                    <nav class="flex flex-wrap gap-x-5 gap-y-2" aria-label="Legal links">
+                        <a class="hover:text-primary-600" href="{{ route('legal.terms') }}">Terms of Service</a>
+                        <a class="hover:text-primary-600" href="{{ route('legal.privacy') }}">Privacy Policy</a>
+                        <a class="hover:text-primary-600" href="{{ route('account-deletion.create') }}">Request account deletion</a>
+                    </nav>
+                </footer>
             </main>
         </div>
     </div>
@@ -178,6 +190,11 @@
                 class="flex flex-col items-center gap-1 rounded-xl py-2 text-[10px] font-semibold transition {{ request()->routeIs('admin.users.*') ? 'text-primary-600' : 'text-surface-500' }}">
                 <i class="fas fa-users-gear text-base"></i>
                 <span>Users</span>
+            </a>
+            <a href="{{ route('admin.account-deletion-requests.index') }}"
+                class="flex flex-col items-center gap-1 rounded-xl py-2 text-[10px] font-semibold transition {{ request()->routeIs('admin.account-deletion-requests.*') ? 'text-primary-600' : 'text-surface-500' }}">
+                <i class="fas fa-user-shield text-base"></i>
+                <span>Deletion</span>
             </a>
             <a href="{{ route('admin.whatsapp-templates.index') }}"
                 class="flex flex-col items-center gap-1 rounded-xl py-2 text-[10px] font-semibold transition {{ request()->routeIs('admin.whatsapp-templates.*', 'admin.sms-templates.*') ? 'text-primary-600' : 'text-surface-500' }}">

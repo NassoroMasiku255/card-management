@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\Event;
 use App\Models\User;
+use App\Services\AccountDeletionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
@@ -55,6 +56,7 @@ class MobileAuthController extends Controller
             'phone_number' => ['required', 'string', 'max:20', 'regex:/^255\d{9}$/', 'unique:users,phone_number'],
             'email' => 'nullable|email|max:255|unique:users,email',
             'password' => 'required|string|min:8|confirmed',
+            'accepted_terms' => 'accepted',
             'device_name' => 'nullable|string|max:100',
         ], [
             'phone_number.regex' => 'Enter a valid Tanzanian phone number (e.g. 0712345678 or +255712345678).',
@@ -65,6 +67,8 @@ class MobileAuthController extends Controller
             'phone_number' => $validated['phone_number'],
             'email' => $validated['email'] ?? null,
             'password' => $validated['password'],
+            'terms_accepted_at' => now(),
+            'accepted_policy_version' => '2026-12-29',
         ]);
 
         $token = $user->createToken($validated['device_name'] ?? 'nialike-mobile', ['*'])->plainTextToken;
@@ -78,6 +82,17 @@ class MobileAuthController extends Controller
     public function me(Request $request)
     {
         return response()->json(['user' => $this->userPayload($request->user())]);
+    }
+
+    public function deleteAccount(Request $request, AccountDeletionService $deletionService)
+    {
+        $validated = $request->validate([
+            'current_password' => 'required|string',
+        ]);
+
+        $deletionService->delete($request->user(), $validated['current_password']);
+
+        return response()->json(['message' => 'Your NiaLike account and owned event data have been deleted.']);
     }
 
     public function updateProfile(Request $request)

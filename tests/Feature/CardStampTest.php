@@ -53,6 +53,31 @@ class CardStampTest extends TestCase
         $this->assertLessThan(20, $bottomLeft['red']);
     }
 
+    public function test_widest_guest_ids_stay_inside_the_badge_and_the_qr_still_scans(): void
+    {
+        $method = new \ReflectionMethod(\App\Services\CardStamper::class, 'render');
+
+        foreach ([400, 600, 1080] as $width) {
+            foreach (['G1-IIIIIIII', 'G1-WWMWQMWW', 'G1250-WWWWWWWW'] as $guestId) {
+                $card = imagecreatetruecolor($width, (int) ($width * 1.5));
+                $jpeg = $method->invoke(app(\App\Services\CardStamper::class), $card, $guestId, 'double', $guestId);
+                $stamped = imagecreatefromstring($jpeg);
+
+                // Decode only the badge corner: reading the full card exhausts PHP's memory limit.
+                $side = (int) ($width * 0.4);
+                $corner = imagecrop($stamped, ['x' => $width - $side, 'y' => 0, 'width' => $side, 'height' => $side]);
+                ob_start();
+                imagepng($corner);
+                $this->assertSame($guestId, (string) (new QRCode)->readFromBlob((string) ob_get_clean()), "{$guestId} at {$width}px");
+
+                for ($y = 2; $y < 100; $y++) {
+                    $rgb = imagecolorat($stamped, $width - 3, $y);
+                    $this->assertGreaterThan(200, ($rgb >> 8) & 0xFF, "{$guestId} reaches the card edge at {$width}px");
+                }
+            }
+        }
+    }
+
     public function test_stamp_adds_the_guest_id_under_the_card_type(): void
     {
         [$user, $event, , $invitation] = $this->makeInvitation(150000);

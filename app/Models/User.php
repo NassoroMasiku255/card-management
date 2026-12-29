@@ -18,6 +18,8 @@ class User extends Authenticatable
         'email',
         'phone_number',
         'password',
+        'terms_accepted_at',
+        'accepted_policy_version',
         'is_admin',
         'can_send_whatsapp',
     ];
@@ -98,6 +100,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'terms_accepted_at' => 'datetime',
             'is_admin' => 'boolean',
             'can_send_whatsapp' => 'boolean',
         ];

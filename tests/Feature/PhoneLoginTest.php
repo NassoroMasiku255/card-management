@@ -76,6 +76,7 @@ class PhoneLoginTest extends TestCase
             'email' => 'nophone@example.com',
             'password' => 'password123',
             'password_confirmation' => 'password123',
+            'accepted_terms' => true,
         ])->assertSessionHasErrors('phone_number');
 
         // Phone-only registration (blank email) succeeds and normalizes 07... -> 255...
@@ -85,6 +86,7 @@ class PhoneLoginTest extends TestCase
             'email' => '',
             'password' => 'password123',
             'password_confirmation' => 'password123',
+            'accepted_terms' => true,
         ])->assertRedirect('/dashboard');
 
         $this->assertDatabaseHas('users', [
@@ -101,6 +103,7 @@ class PhoneLoginTest extends TestCase
             'email' => '   ',
             'password' => 'password123',
             'password_confirmation' => 'password123',
+            'accepted_terms' => true,
         ])->assertRedirect('/dashboard');
 
         $this->assertDatabaseHas('users', [

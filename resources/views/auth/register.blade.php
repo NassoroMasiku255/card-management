@@ -67,6 +67,11 @@
                         class="input-field" placeholder="Repeat password">
                 </div>
 
+                <label class="flex items-start gap-3 text-sm text-surface-600">
+                    <input type="checkbox" name="accepted_terms" value="1" required @checked(old('accepted_terms')) class="mt-1 rounded border-surface-300 text-primary-600 focus:ring-primary-500">
+                    <span>I agree to the <a href="{{ route('legal.terms') }}" target="_blank" class="font-semibold text-primary-600 underline">Terms of Service</a> and acknowledge the <a href="{{ route('legal.privacy') }}" target="_blank" class="font-semibold text-primary-600 underline">Privacy Policy</a>.</span>
+                </label>
+
                 <button type="submit" class="btn btn-primary btn-block py-3">
                     Create Account <i class="fas fa-arrow-right text-xs"></i>
                 </button>

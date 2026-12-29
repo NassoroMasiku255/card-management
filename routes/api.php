@@ -15,6 +15,7 @@ Route::prefix('v1')->group(function () {
     Route::middleware('auth:sanctum')->group(function () {
         // Auth, profile & dashboard
         Route::get('/me', [MobileAuthController::class, 'me']);
+        Route::post('/account/delete', [MobileAuthController::class, 'deleteAccount'])->middleware('throttle:5,1');
         Route::post('/logout', [MobileAuthController::class, 'logout']);
         Route::put('/profile', [MobileAuthController::class, 'updateProfile']);
         Route::put('/profile/password', [MobileAuthController::class, 'updatePassword']);

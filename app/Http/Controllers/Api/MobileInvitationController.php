@@ -24,7 +24,7 @@ class MobileInvitationController extends Controller
         $sendStatus = (string) $request->query('send_status', 'all');
 
         $invitations = $event->invitations()
-            ->with('guest')
+            ->with(['guest', 'latestWhatsAppMessage', 'latestSmsMessage'])
             ->get()
             ->filter(fn (Invitation $inv) => $inv->guest !== null)
             ->sortBy(fn (Invitation $inv) => mb_strtolower($inv->guest->full_name))
@@ -216,7 +216,28 @@ class MobileInvitationController extends Controller
             'card_image_url' => $invitation->card_image_url,
             'public_url' => route('invitation.public', $invitation->qr_code_data),
             'send_status' => $invitation->send_status,
+            'sent_at' => $invitation->sent_at?->toIso8601String(),
             'rsvp_status' => $invitation->rsvp_status,
+            'rsvp_responded_at' => $invitation->rsvp_responded_at?->toIso8601String(),
+            'latest_whatsapp_status' => $invitation->latestWhatsAppMessage?->status,
+            'latest_sms_status' => $invitation->latestSmsMessage?->status,
+            'whatsapp_sent' => $invitation->latestWhatsAppMessage !== null,
+            'sms_sent' => $invitation->latestSmsMessage !== null,
+            'sent_channel' => (function () use ($invitation): ?string {
+                $whatsapp = $invitation->latestWhatsAppMessage;
+                $sms = $invitation->latestSmsMessage;
+                if ($whatsapp === null && $sms === null) return null;
+                if ($sms === null) return 'whatsapp';
+                if ($whatsapp === null) return 'sms';
+
+                $smsTime = $sms->sent_at ?? $sms->created_at;
+                $whatsappTime = $whatsapp->sent_at ?? $whatsapp->created_at;
+                return $smsTime !== null
+                    && $whatsappTime !== null
+                    && $smsTime->greaterThanOrEqualTo($whatsappTime)
+                    ? 'sms'
+                    : 'whatsapp';
+            })(),
             'attendance_status' => $invitation->attendance_status,
             'checked_in_at' => $invitation->checked_in_at?->toIso8601String(),
         ];

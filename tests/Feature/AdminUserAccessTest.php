@@ -202,6 +202,7 @@ class AdminUserAccessTest extends TestCase
             'email' => 'new-user@example.com',
             'password' => 'password123',
             'password_confirmation' => 'password123',
+            'accepted_terms' => true,
         ])->assertRedirect(route('dashboard'));
 
         $user = User::where('email', 'new-user@example.com')->firstOrFail();

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\ActivityLog;
 use App\Models\Event;
 use App\Models\User;
+use App\Services\AccountDeletionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -113,5 +114,21 @@ class ProfileController extends Controller
         return redirect()
             ->route('profile.show')
             ->with('success', "Signed out of other sessions and revoked {$revokedTokens} mobile/API token(s).");
+    }
+
+    public function destroy(Request $request, AccountDeletionService $deletionService)
+    {
+        $validated = $request->validate([
+            'current_password' => 'required|string',
+        ]);
+
+        $deletionService->delete($request->user(), $validated['current_password']);
+
+        Auth::guard('web')->forgetUser();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect()->route('login')
+            ->with('success', 'Your NiaLike account and owned event data have been deleted.');
     }
 }

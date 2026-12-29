@@ -20,6 +20,7 @@ class MobileFullAppApiTest extends TestCase
             'phone_number' => '0712345678',
             'password' => 'password123',
             'password_confirmation' => 'password123',
+            'accepted_terms' => true,
         ])->assertCreated();
 
         $token = $register->json('token');

@@ -58,6 +58,7 @@ class AuthController extends Controller
             'phone_number' => 'required|string|min:9|max:30|unique:users,phone_number',
             'email' => 'nullable|string|email|max:255|unique:users,email',
             'password' => 'required|string|min:8|confirmed',
+            'accepted_terms' => 'accepted',
         ], [
             'phone_number.required' => 'Please enter a valid phone number.',
             'phone_number.min' => 'Please enter a valid phone number (e.g. 0712345678, 255712345678, or +255712345678).',
@@ -68,6 +69,8 @@ class AuthController extends Controller
             'phone_number' => $validated['phone_number'],
             'email' => $validated['email'] ?? null,
             'password' => Hash::make($validated['password']),
+            'terms_accepted_at' => now(),
+            'accepted_policy_version' => '2026-12-29',
         ]);
 
         Auth::login($user);
@@ -80,6 +83,7 @@ class AuthController extends Controller
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+
         return redirect('/');
     }
 }

@@ -2,6 +2,9 @@
 
 use App\Http\Controllers\AdminSmsTemplateController;
 use App\Http\Controllers\AdminUserController;
+use App\Http\Controllers\AdminAccountDeletionRequestController;
+use App\Http\Controllers\LegalController;
+use App\Http\Controllers\AccountDeletionRequestController;
 use App\Http\Controllers\AdminWhatsAppTemplateController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
@@ -26,6 +29,13 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', function () {
     return auth()->check() ? redirect()->route('dashboard') : view('landing');
 })->name('home');
+
+Route::get('/terms', [LegalController::class, 'terms'])->name('legal.terms');
+Route::get('/privacy-policy', [LegalController::class, 'privacy'])->name('legal.privacy');
+Route::get('/account-deletion', [AccountDeletionRequestController::class, 'create'])->name('account-deletion.create');
+Route::post('/account-deletion', [AccountDeletionRequestController::class, 'store'])
+    ->middleware('throttle:5,1')
+    ->name('account-deletion.store');
 
 // Auth routes
 Route::middleware('guest')->group(function () {
@@ -57,6 +67,7 @@ Route::middleware('auth')->group(function () {
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
     Route::post('/profile/logout-devices', [ProfileController::class, 'logoutDevices'])->name('profile.logout-devices');
+    Route::delete('/profile', [ProfileController::class, 'destroy'])->middleware('throttle:5,1')->name('profile.destroy');
 
     // Admin user and event access management
     Route::prefix('admin/users')->name('admin.users.')->group(function () {
@@ -65,6 +76,11 @@ Route::middleware('auth')->group(function () {
         Route::post('/', [AdminUserController::class, 'store'])->name('store');
         Route::get('/{user}/edit', [AdminUserController::class, 'edit'])->name('edit');
         Route::put('/{user}', [AdminUserController::class, 'update'])->name('update');
+    });
+
+    Route::prefix('admin/account-deletion-requests')->name('admin.account-deletion-requests.')->group(function () {
+        Route::get('/', [AdminAccountDeletionRequestController::class, 'index'])->name('index');
+        Route::post('/{deletionRequest}/fulfill', [AdminAccountDeletionRequestController::class, 'fulfill'])->name('fulfill');
     });
 
     // Admin WhatsApp Templates management & sync

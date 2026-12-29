@@ -252,6 +252,12 @@ class CardStamper
             [$idWidth, $idHeight] = $this->textSize($guestId, $idFontSize, $font, $useTtf, 1);
         }
 
+        // On small cards the fonts hit their legibility floor first, so grow the panel to fit the row.
+        $metaRowWidth = $pillWidth + ($guestId !== '' ? $inlineGap + $idWidth : 0);
+        $innerWidth = max($innerWidth, $metaRowWidth);
+        $panelWidth = $innerWidth + 2 * $pad;
+        $qrInset = intdiv($panelWidth - $qrSize, 2);
+
         $pillHeight = $textHeight + 2 * $pillPadY;
         $metaRowHeight = max($pillHeight, $idHeight);
 
@@ -300,7 +306,7 @@ class CardStamper
             'quietzoneSize' => 1,
         ])))->render($code);
 
-        imagecopyresampled($canvas, $qr, $x + $pad, $y + $topPad, 0, 0, $qrSize, $qrSize, imagesx($qr), imagesy($qr));
+        imagecopyresampled($canvas, $qr, $x + $qrInset, $y + $topPad, 0, 0, $qrSize, $qrSize, imagesx($qr), imagesy($qr));
 
         // Hairline divider beneath QR code.
         $dividerY = $y + $topPad + $qrSize + $dividerGap;
@@ -309,8 +315,7 @@ class CardStamper
 
         // Single-line row: [SINGLE/DOUBLE pill]  Guest ID
         $metaTop = $dividerY + 1 + $metaGap;
-        $rowTotalWidth = $pillWidth + ($guestId !== '' ? $inlineGap + $idWidth : 0);
-        $rowStartX = (int) round($x + ($panelWidth - $rowTotalWidth) / 2);
+        $rowStartX = (int) round($x + ($panelWidth - $metaRowWidth) / 2);
 
         $pillX = $rowStartX;
         $pillY = (int) round($metaTop + ($metaRowHeight - $pillHeight) / 2);
