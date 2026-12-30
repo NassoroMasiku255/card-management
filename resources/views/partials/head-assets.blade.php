@@ -63,6 +63,8 @@
 
     /* ---------- Badges ---------- */
     .badge { display:inline-flex; align-items:center; border-radius:9999px; padding:.22rem .65rem; font-size:.7rem; font-weight:600; line-height:1.2; }
+    [data-tip] { cursor:help; }
+    .hover-tip { position:fixed; z-index:90; max-width:240px; padding:.5rem .7rem; border-radius:.6rem; background:#18181b; color:#fff; font-size:.75rem; line-height:1.35; pointer-events:none; box-shadow:0 10px 25px rgb(0 0 0 / .2); }
 
     /* ---------- Icon actions ---------- */
     .icon-action { display:inline-flex; width:2.25rem; height:2.25rem; align-items:center; justify-content:center; border-radius:.7rem; transition:background-color .15s ease, color .15s ease; }

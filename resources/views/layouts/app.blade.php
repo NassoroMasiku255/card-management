@@ -668,6 +668,48 @@
         })();
     </script>
 
+    <script>
+        (function () {
+            const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => '&#' + char.charCodeAt(0) + ';');
+
+            window.statusBadgeHtml = function (label, badgeClass, reason) {
+                if (!reason) {
+                    return '<span class="badge ' + escape(badgeClass) + '">' + escape(label) + '</span>';
+                }
+
+                return '<span class="badge ' + escape(badgeClass) + '" data-tip="' + escape(reason) + '" tabindex="0" aria-label="' + escape(label + ': ' + reason) + '">'
+                    + escape(label) + '<i class="fas fa-circle-info ml-1 text-[10px] opacity-60" aria-hidden="true"></i></span>';
+            };
+
+            // Fixed to the window so scrolling tables cannot cut it off.
+            const tip = document.createElement('div');
+            tip.className = 'hover-tip';
+            tip.setAttribute('role', 'tooltip');
+            tip.hidden = true;
+            document.body.appendChild(tip);
+
+            const hide = () => { tip.hidden = true; };
+            const show = (event) => {
+                const target = event.target.closest?.('[data-tip]');
+                if (!target) return hide();
+
+                tip.textContent = target.dataset.tip;
+                tip.hidden = false;
+
+                const box = target.getBoundingClientRect();
+                const left = box.left + box.width / 2 - tip.offsetWidth / 2;
+                const above = box.top - tip.offsetHeight - 8;
+                tip.style.left = Math.max(8, Math.min(left, window.innerWidth - tip.offsetWidth - 8)) + 'px';
+                tip.style.top = (above >= 8 ? above : box.bottom + 8) + 'px';
+            };
+
+            ['mouseover', 'focusin', 'click'].forEach((type) => document.addEventListener(type, show));
+            document.addEventListener('focusout', hide);
+            document.addEventListener('keydown', (event) => { if (event.key === 'Escape') hide(); });
+            window.addEventListener('scroll', hide, true);
+        })();
+    </script>
+
     @stack('scripts')
     <script>
         (function () {

@@ -121,7 +121,7 @@
         </select>
         <select name="message_status" class="input-field !py-2 !w-auto">
             <option value="">All WhatsApp Status</option>
-            @foreach(['pending' => 'Pending', 'sent' => 'Sent', 'delivered' => 'Delivered', 'read' => 'Read'] as $value => $label)
+            @foreach(['pending' => 'Pending', 'sent' => 'Sent', 'delivered' => 'Delivered', 'read' => 'Read', 'failed' => 'Failed'] as $value => $label)
             <option value="{{ $value }}" {{ request('message_status') === $value ? 'selected' : '' }}>{{ $label }}</option>
             @endforeach
         </select>
@@ -279,14 +279,14 @@
                     </td>
                     <td class="px-3 py-3" id="whatsapp-status-cell-{{ $guest->id }}" data-label="WhatsApp Message">
                         @if($guest->latestWhatsAppMessage)
-                        <span class="badge {{ $guest->latestWhatsAppMessage->simple_status_badge_class }}">{{ $guest->latestWhatsAppMessage->simple_status_label }}</span>
+                        @include('partials.message-status', ['message' => $guest->latestWhatsAppMessage])
                         @else
                         <span class="badge bg-amber-100 text-amber-700">Pending</span>
                         @endif
                     </td>
                     <td class="px-3 py-3" id="sms-status-cell-{{ $guest->id }}" data-label="SMS Message">
                         @if($guest->latestSmsMessage)
-                        <span class="badge {{ $guest->latestSmsMessage->simple_status_badge_class }}">{{ $guest->latestSmsMessage->simple_status_label }}</span>
+                        @include('partials.message-status', ['message' => $guest->latestSmsMessage])
                         @else
                         <span class="badge bg-amber-100 text-amber-700">Pending</span>
                         @endif
@@ -675,16 +675,17 @@
             sent: 'Sent',
             delivered: 'Delivered',
             read: 'Read',
-            failed: 'Pending',
+            failed: 'Failed',
         })[status?.state] || 'Pending';
         const badgeClass = ({
             Pending: 'bg-amber-100 text-amber-700',
             Sent: 'bg-green-100 text-green-700',
             Delivered: 'bg-emerald-100 text-emerald-700',
             Read: 'bg-teal-100 text-teal-700',
+            Failed: 'bg-red-100 text-red-700',
         })[label];
 
-        return '<span class="badge ' + badgeClass + '">' + label + '</span>';
+        return window.statusBadgeHtml(label, badgeClass, status?.failure_reason);
     }
 
     function showGuestToast(message, type) {

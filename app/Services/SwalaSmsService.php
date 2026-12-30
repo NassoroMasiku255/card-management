@@ -73,7 +73,8 @@ class SwalaSmsService
                 $message->update([
                     'status' => 'failed',
                     'response' => is_array($body) ? $body : ['body' => $response->body()],
-                    'error_message' => (string) $error,
+                    'error_message' => is_scalar($error) ? (string) $error : json_encode($error),
+                    'failed_at' => now(),
                     'status_updated_at' => now(),
                 ]);
 
@@ -97,6 +98,42 @@ class SwalaSmsService
         }
 
         return $message->refresh();
+    }
+
+    /**
+     * Ask SwalaSMS for the current status of a sent message.
+     * Returns whether it changed, or null when the check itself was refused.
+     */
+    public function refreshStatus(SmsMessage $message): ?bool
+    {
+        try {
+            $response = Http::withToken((string) config('services.swalasms.token'))
+                ->acceptJson()
+                ->timeout(15)
+                ->get(rtrim((string) config('services.swalasms.api_url'), '/').'/'.rawurlencode($message->provider_message_id));
+        } catch (ConnectionException) {
+            return null;
+        }
+
+        if (in_array($response->status(), [404, 422], true)) {
+            return false;
+        }
+
+        if (! $response->successful()) {
+            return null;
+        }
+
+        $status = $response->json('data.status');
+
+        if (! in_array($status, [SmsMessage::STATUS_DELIVERED, SmsMessage::STATUS_FAILED], true)) {
+            return false;
+        }
+
+        return $message->applyDeliveryStatus(
+            $status,
+            is_string($reason = $response->json('data.failure_reason')) ? $reason : null,
+            is_string($deliveredAt = $response->json('data.delivered_at')) ? $deliveredAt : null,
+        );
     }
 
     private function messageText(Guest $guest, Event $event, string $messageType, ?Invitation $invitation): string
@@ -167,6 +204,7 @@ class SwalaSmsService
         $message->update([
             'status' => 'failed',
             'error_message' => $error,
+            'failed_at' => now(),
             'status_updated_at' => now(),
         ]);
 

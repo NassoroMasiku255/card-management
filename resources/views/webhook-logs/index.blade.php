@@ -8,7 +8,7 @@
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
             <h1 class="text-2xl font-display font-bold text-surface-900">Webhook Logs</h1>
-            <p class="text-sm text-surface-500 mt-1">Incoming WhatsApp webhook events. Text, photo and document replies ({{ number_format($chatCount) }}) are on the Chats page.</p>
+            <p class="text-sm text-surface-500 mt-1">Incoming WhatsApp and Normal SMS webhook events. Text, photo and document replies ({{ number_format($chatCount) }}) are on the Chats page.</p>
         </div>
         @include('webhook-logs._tabs')
     </div>
@@ -101,7 +101,7 @@
                         <td class="px-4 py-3 whitespace-nowrap">
                             @php
                                 $badgeColor = match($log->event_type) {
-                                    'message_status' => 'bg-blue-100 text-blue-700',
+                                    'message_status', 'sms_status' => 'bg-blue-100 text-blue-700',
                                     'message_reply' => 'bg-green-100 text-green-700',
                                     'interactive_reply' => 'bg-emerald-100 text-emerald-700',
                                     'button_reply' => 'bg-teal-100 text-teal-700',

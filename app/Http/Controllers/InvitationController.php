@@ -477,7 +477,7 @@ class InvitationController extends Controller
             $message = $success
                 ? ucfirst(str_replace('_', ' ', $request->message_type))." SMS sent to {$guest->full_name}. Status: {$smsMessage->status_label}."
                 : 'Failed to send '.str_replace('_', ' ', $request->message_type)." SMS to {$guest->full_name}."
-                    .($smsMessage->error_message ? " ({$smsMessage->error_message})" : '');
+                    .($smsMessage->failure_reason ? " ({$smsMessage->failure_reason})" : '');
 
             if ($success) {
                 ActivityLog::create([
@@ -500,6 +500,7 @@ class InvitationController extends Controller
                         'message_type' => ucfirst(str_replace('_', ' ', $smsMessage->message_type)).' SMS',
                         'updated_at' => optional($smsMessage->status_updated_at)->diffForHumans(),
                         'error_message' => $smsMessage->error_message,
+                        'failure_reason' => $smsMessage->failure_reason,
                     ],
                 ], $success ? 200 : 422);
             }
@@ -545,7 +546,7 @@ class InvitationController extends Controller
             ? ucfirst($request->message_type)." message sent to {$guest->full_name}! Status: "
                 .($latestMessage?->status_label ?? 'Accepted').'.'
             : 'Failed to send '.$request->message_type." message to {$guest->full_name}."
-                .($latestMessage?->error_message ? " ({$latestMessage->error_message})" : '');
+                .($latestMessage?->failure_reason ? " ({$latestMessage->failure_reason})" : '');
 
         if ($success) {
             ActivityLog::create([
@@ -568,6 +569,7 @@ class InvitationController extends Controller
                     'message_type' => ucfirst($latestMessage->message_type),
                     'updated_at' => optional($latestMessage->status_updated_at)->diffForHumans(),
                     'error_message' => $latestMessage->error_message,
+                    'failure_reason' => $latestMessage->failure_reason,
                 ] : null,
             ]);
         }
@@ -621,13 +623,14 @@ class InvitationController extends Controller
                     'message_type' => 'Invitation SMS',
                     'updated_at' => optional($smsMessage->status_updated_at)->diffForHumans(),
                     'error_message' => $smsMessage->error_message,
+                    'failure_reason' => $smsMessage->failure_reason,
                 ],
             ], $success ? 200 : 422);
         }
 
         return $success
             ? back()->with('success', $message)
-            : back()->with('error', $message.($smsMessage->error_message ? " ({$smsMessage->error_message})" : ''));
+            : back()->with('error', $message.($smsMessage->failure_reason ? " ({$smsMessage->failure_reason})" : ''));
     }
 
     private function invitationJsonResponse(Event $event, Invitation $invitation, bool $success, string $message)
@@ -648,6 +651,7 @@ class InvitationController extends Controller
                     'badge_class' => $invitation->latestInvitationMessage->status_badge_class,
                     'error_code' => $invitation->latestInvitationMessage->error_code,
                     'error_message' => $invitation->latestInvitationMessage->error_message,
+                    'failure_reason' => $invitation->latestInvitationMessage->failure_reason,
                 ] : null,
             ],
             'stats' => $this->sendStats($event),
@@ -735,7 +739,7 @@ class InvitationController extends Controller
         }
 
         $sendStatuses = match ($request->input('send_status')) {
-            'pending' => ['pending', 'failed'],
+            'pending' => ['pending'],
             'failed' => ['failed'],
             'sent' => ['sent'],
             'delivered' => ['delivered'],

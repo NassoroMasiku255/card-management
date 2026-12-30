@@ -68,6 +68,7 @@ return [
         'api_url' => env('SWALASMS_API_URL', 'https://api.swalasms.com/v1/sms/messages'),
         'token' => env('SWALASMS_API_TOKEN'),
         'sender_id' => env('SWALASMS_SENDER_ID'),
+        'webhook_secret' => env('SWALASMS_WEBHOOK_SECRET'),
         'reminder_payment_number' => env('SWALASMS_REMINDER_PAYMENT_NUMBER', env('NEXTSMS_REMINDER_PAYMENT_NUMBER', '')),
         'reminder_payment_name' => env('SWALASMS_REMINDER_PAYMENT_NAME', env('NEXTSMS_REMINDER_PAYMENT_NAME', '')),
     ],

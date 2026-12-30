@@ -160,8 +160,8 @@
                                     <p class="mt-0.5 text-xs text-surface-500">Template: {{ $message->template_name }}</p>
                                     @endif
                                 @endif
-                                @if($message->status === 'failed' && $message->error_message)
-                                    <p class="mt-1 text-xs text-red-600">{{ $message->error_message }}</p>
+                                @if($message->status === 'failed' )
+                                    <p class="mt-1 text-xs text-red-600">{{ $message->failure_reason }}</p>
                                 @endif
                                 <div class="mt-1 flex items-center justify-end gap-1.5 text-[10px] text-surface-500">
                                     <span title="{{ $message->created_at }}">{{ $message->created_at->format('H:i') }}</span>

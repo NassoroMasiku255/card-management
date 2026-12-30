@@ -37,7 +37,7 @@
                     <dd>
                         @php
                             $badgeColor = match($webhookLog->event_type) {
-                                'message_status' => 'bg-blue-100 text-blue-700',
+                                'message_status', 'sms_status' => 'bg-blue-100 text-blue-700',
                                 'message_reply' => 'bg-green-100 text-green-700',
                                 'interactive_reply' => 'bg-emerald-100 text-emerald-700',
                                 'button_reply' => 'bg-teal-100 text-teal-700',
@@ -69,7 +69,7 @@
                     <dd class="font-mono text-xs text-surface-800">{{ $webhookLog->source_phone ?? '-' }}</dd>
                 </div>
                 <div class="flex justify-between">
-                    <dt class="text-surface-500">WA Message ID</dt>
+                    <dt class="text-surface-500">Message ID</dt>
                     <dd class="font-mono text-xs text-surface-800 max-w-[180px] truncate" title="{{ $webhookLog->whatsapp_message_id }}">
                         {{ $webhookLog->whatsapp_message_id ?? '-' }}
                     </dd>

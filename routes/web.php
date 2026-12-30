@@ -21,6 +21,7 @@ use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PublicInvitationController;
 use App\Http\Controllers\ScannerController;
+use App\Http\Controllers\SwalaSmsWebhookController;
 use App\Http\Controllers\WebhookLogController;
 use App\Http\Controllers\WhatsAppWebhookController;
 use Illuminate\Support\Facades\Route;
@@ -57,6 +58,11 @@ Route::post('/invitation/{qrCode}/rsvp', [PublicInvitationController::class, 'rs
 Route::match(['get', 'post'], '/webhook/whatsapp', WhatsAppWebhookController::class)
     ->middleware('whatsapp.signature')
     ->name('webhook.whatsapp');
+
+// SwalaSMS delivery reports for Normal SMS.
+Route::post('/webhook/sms', SwalaSmsWebhookController::class)
+    ->middleware('swalasms.signature')
+    ->name('webhook.sms');
 
 // Authenticated routes
 Route::middleware('auth')->group(function () {

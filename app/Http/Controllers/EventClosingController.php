@@ -132,13 +132,14 @@ class EventClosingController extends Controller
 
         $message = $sent
             ? "WhatsApp thank-you sent to {$guest->full_name}."
-            : ($latest?->error_message ?: "Failed to send WhatsApp thank-you to {$guest->full_name}.");
+            : ($latest?->failure_reason ?: "Failed to send WhatsApp thank-you to {$guest->full_name}.");
 
         if ($request->wantsJson()) {
             return response()->json([
                 'success' => $sent,
                 'message' => $message,
                 'status' => $latest?->simple_status_label ?? ($sent ? 'Sent' : 'Failed'),
+                'failure_reason' => $latest?->failure_reason,
                 'badge_class' => $latest?->simple_status_badge_class ?? ($sent ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'),
                 'whatsapp_balance' => $event->fresh()->whatsapp_balance,
             ], $sent ? 200 : 422);
@@ -168,13 +169,14 @@ class EventClosingController extends Controller
 
         $message = $sent
             ? "Thank-you SMS sent to {$guest->full_name}."
-            : ($sms->error_message ?: "Failed to send thank-you SMS to {$guest->full_name}.");
+            : ($sms->failure_reason ?: "Failed to send thank-you SMS to {$guest->full_name}.");
 
         if ($request->wantsJson()) {
             return response()->json([
                 'success' => $sent,
                 'message' => $message,
                 'status' => $sms->simple_status_label,
+                'failure_reason' => $sms->failure_reason,
                 'badge_class' => $sms->simple_status_badge_class,
                 'sms_balance' => $event->fresh()->sms_balance,
             ], $sent ? 200 : 422);

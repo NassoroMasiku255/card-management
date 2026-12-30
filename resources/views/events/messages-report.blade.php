@@ -621,7 +621,9 @@
                     </td>
                     <td class="{{ $td }}"><span class="badge bg-surface-100 text-surface-600">{{ \Illuminate\Support\Str::headline($message->message_type) }}</span></td>
                     <td class="{{ $td }} text-surface-500">{{ $message->template_name ?: '—' }}</td>
-                    <td class="{{ $td }}"><span class="badge {{ $message->status_badge_class }}">{{ $message->status_label }}</span></td>
+                    <td class="{{ $td }}">
+                        @include('partials.message-status', ['statusLabel' => $message->status_label, 'statusBadge' => $message->status_badge_class])
+                    </td>
                     <td class="{{ $td }} whitespace-nowrap text-surface-500">{{ ($message->status_updated_at ?? $message->created_at)?->format('d M Y, H:i') }}</td>
                 </tr>
                 @empty

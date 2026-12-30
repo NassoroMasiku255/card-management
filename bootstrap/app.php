@@ -18,6 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'whatsapp.signature' => \App\Http\Middleware\VerifyWhatsAppWebhookSignature::class,
+            'swalasms.signature' => \App\Http\Middleware\VerifySwalaSmsWebhookSignature::class,
         ]);
         $middleware->trustProxies(at: '*');
     })

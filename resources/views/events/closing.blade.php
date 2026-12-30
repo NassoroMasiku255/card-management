@@ -260,14 +260,14 @@ Iwapo wewe, familia yako, au marafiki zako mtahitaji huduma zetu siku zijazo, tu
                     </td>
                     <td class="px-3 py-3" id="closing-wa-status-{{ $guest->id }}" data-label="WhatsApp Thank-You">
                         @if($waMsg)
-                        <span class="badge {{ $waMsg->simple_status_badge_class }}">{{ $waMsg->simple_status_label }}</span>
+                        @include('partials.message-status', ['message' => $waMsg])
                         @else
                         <span class="badge bg-surface-100 text-surface-500">Not sent</span>
                         @endif
                     </td>
                     <td class="px-3 py-3" id="closing-sms-status-{{ $guest->id }}" data-label="SMS Thank-You">
                         @if($smsMsg)
-                        <span class="badge {{ $smsMsg->simple_status_badge_class }}">{{ $smsMsg->simple_status_label }}</span>
+                        @include('partials.message-status', ['message' => $smsMsg])
                         @else
                         <span class="badge bg-surface-100 text-surface-500">Not sent</span>
                         @endif
@@ -399,7 +399,7 @@ async function sendSingleThankYouWhatsApp(guestId, url, button) {
         const data = await response.json();
         const cell = document.getElementById('closing-wa-status-' + guestId);
         if (cell && data.status) {
-            cell.innerHTML = '<span class="badge ' + (data.badge_class || 'bg-surface-100 text-surface-600') + '">' + data.status + '</span>';
+            cell.innerHTML = window.statusBadgeHtml(data.status, data.badge_class || 'bg-surface-100 text-surface-600', data.failure_reason);
         }
         if (typeof data.whatsapp_balance !== 'undefined') {
             const bal = document.getElementById('closingWaBalance');
@@ -444,7 +444,7 @@ async function sendSingleThankYouSms(guestId, url, button) {
         const data = await response.json();
         const cell = document.getElementById('closing-sms-status-' + guestId);
         if (cell && data.status) {
-            cell.innerHTML = '<span class="badge ' + (data.badge_class || 'bg-surface-100 text-surface-600') + '">' + data.status + '</span>';
+            cell.innerHTML = window.statusBadgeHtml(data.status, data.badge_class || 'bg-surface-100 text-surface-600', data.failure_reason);
         }
         if (typeof data.sms_balance !== 'undefined') {
             const bal = document.getElementById('closingSmsBalance');

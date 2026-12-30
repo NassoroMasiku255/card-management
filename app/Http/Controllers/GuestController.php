@@ -48,7 +48,7 @@ class GuestController extends Controller
 
         if ($messageStatus = $request->input('message_status')) {
             $statuses = match ($messageStatus) {
-                'pending' => ['queued', 'failed'],
+                'pending' => ['queued'],
                 'failed' => ['failed'],
                 'sent' => ['accepted', 'sent'],
                 'delivered' => ['delivered'],

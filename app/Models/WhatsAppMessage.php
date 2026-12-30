@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\MessageFailure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -99,6 +100,7 @@ class WhatsAppMessage extends Model
             'accepted', 'sent' => 'Sent',
             'delivered' => 'Delivered',
             'read' => 'Read',
+            'failed' => 'Failed',
             default => 'Pending',
         };
     }
@@ -109,8 +111,16 @@ class WhatsAppMessage extends Model
             'Sent' => 'bg-green-100 text-green-700',
             'Delivered' => 'bg-emerald-100 text-emerald-700',
             'Read' => 'bg-teal-100 text-teal-700',
+            'Failed' => 'bg-red-100 text-red-700',
             default => 'bg-amber-100 text-amber-700',
         };
+    }
+
+    public function getFailureReasonAttribute(): ?string
+    {
+        return $this->isFailed()
+            ? MessageFailure::whatsapp($this->error_code, $this->error_message, $this->error_title)
+            : null;
     }
 
     public function isFailed(): bool

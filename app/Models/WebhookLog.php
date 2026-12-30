@@ -128,7 +128,7 @@ class WebhookLog extends Model
     public function getTypeBadgeColorAttribute(): string
     {
         return match ($this->event_type) {
-            'message_status' => 'blue',
+            'message_status', 'sms_status' => 'blue',
             'message_reply', 'interactive_reply', 'button_reply' => 'green',
             'rsvp' => 'purple',
             'verification' => 'amber',

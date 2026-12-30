@@ -160,7 +160,7 @@
             </div>
             <select name="send_status" class="input-field !py-2 !w-auto">
                 <option value="">All WhatsApp Status</option>
-                @foreach(['pending' => 'Pending', 'sent' => 'Sent', 'delivered' => 'Delivered', 'read' => 'Read'] as $value => $label)
+                @foreach(['pending' => 'Pending', 'sent' => 'Sent', 'delivered' => 'Delivered', 'read' => 'Read', 'failed' => 'Failed'] as $value => $label)
                 <option value="{{ $value }}" {{ request('send_status') === $value ? 'selected' : '' }}>{{ $label }}</option>
                 @endforeach
             </select>
@@ -240,12 +240,14 @@
                         'sent' => 'Sent',
                         'delivered' => 'Delivered',
                         'read' => 'Read',
+                        'failed' => 'Failed',
                         default => 'Pending',
                     };
                     $whatsappStatusClass = match ($whatsappStatus) {
                         'Sent' => 'bg-green-100 text-green-700',
                         'Delivered' => 'bg-emerald-100 text-emerald-700',
                         'Read' => 'bg-teal-100 text-teal-700',
+                        'Failed' => 'bg-red-100 text-red-700',
                         default => 'bg-amber-100 text-amber-700',
                     };
                 @endphp
@@ -293,11 +295,11 @@
                         </div>
                     </td>
                     <td class="px-4 py-3" id="status-cell-{{ $invitation->id }}" data-label="WhatsApp Message">
-                        <span class="badge {{ $whatsappStatusClass }}">{{ $whatsappStatus }}</span>
+                        @include('partials.message-status', ['message' => $invitation->latestInvitationMessage, 'statusLabel' => $whatsappStatus, 'statusBadge' => $whatsappStatusClass])
                     </td>
                     <td class="px-4 py-3" id="sms-status-cell-{{ $invitation->id }}" data-label="SMS Message">
                         @if($invitation->latestSmsMessage)
-                        <span class="badge {{ $invitation->latestSmsMessage->simple_status_badge_class }}">{{ $invitation->latestSmsMessage->simple_status_label }}</span>
+                        @include('partials.message-status', ['message' => $invitation->latestSmsMessage])
                         @else
                         <span class="badge bg-amber-100 text-amber-700">Pending</span>
                         @endif
@@ -849,21 +851,23 @@ document.querySelector('tbody')?.addEventListener('change', async function (even
     }
 });
 
-function invitationStatusBadge(status) {
+function invitationStatusBadge(status, reason) {
     const label = ({
         sent: 'Sent',
         accepted: 'Sent',
         delivered: 'Delivered',
         read: 'Read',
+        failed: 'Failed',
     })[status] || 'Pending';
     const badgeClass = ({
         Sent: 'bg-green-100 text-green-700',
         Delivered: 'bg-emerald-100 text-emerald-700',
         Read: 'bg-teal-100 text-teal-700',
+        Failed: 'bg-red-100 text-red-700',
         Pending: 'bg-amber-100 text-amber-700',
     })[label];
 
-    return '<span class="badge ' + badgeClass + '">' + label + '</span>';
+    return window.statusBadgeHtml(label, badgeClass, reason);
 }
 
 function updateInvitationRow(invitationId, data) {
@@ -872,7 +876,7 @@ function updateInvitationRow(invitationId, data) {
     if (!statusCell || !actionCell) return;
 
     const sendStatus = data.invitation?.send_status || (data.success ? 'sent' : 'pending');
-    statusCell.innerHTML = invitationStatusBadge(sendStatus);
+    statusCell.innerHTML = invitationStatusBadge(sendStatus, sendStatus === 'failed' ? data.invitation?.whatsapp_status?.failure_reason : null);
 
     const whatsappButton = actionCell.querySelector('.prepare-invitation-btn');
     if (whatsappButton && (data.success || sendStatus === 'failed')) {
@@ -1569,15 +1573,16 @@ window.addEventListener('click', function (event) {
     }
 });
 
-function smsStatusBadge(state) {
-    const label = ({ sent: 'Sent', delivered: 'Delivered', read: 'Read' })[state] || 'Pending';
+function smsStatusBadge(state, reason) {
+    const label = ({ sent: 'Sent', delivered: 'Delivered', read: 'Read', failed: 'Failed' })[state] || 'Pending';
     const badgeClass = ({
         Sent: 'bg-green-100 text-green-700',
         Delivered: 'bg-emerald-100 text-emerald-700',
         Read: 'bg-teal-100 text-teal-700',
+        Failed: 'bg-red-100 text-red-700',
     })[label] || 'bg-amber-100 text-amber-700';
 
-    return '<span class="badge ' + badgeClass + '">' + label + '</span>';
+    return window.statusBadgeHtml(label, badgeClass, reason);
 }
 
 document.addEventListener('submit', async function (event) {
@@ -1623,7 +1628,7 @@ document.addEventListener('submit', async function (event) {
         }
 
         if (statusCell) {
-            statusCell.innerHTML = data.status ? smsStatusBadge(data.status.state) : originalStatusHtml;
+            statusCell.innerHTML = data.status ? smsStatusBadge(data.status.state, data.status.failure_reason) : originalStatusHtml;
         }
 
         lastSmsSucceeded = !!data.success;
